@@ -179,10 +179,9 @@ int main(int argc, char* argv[]) {
     // Engine test code
     Engine engine(1024, 768, "Test Engine");
     auto scene = engine.MakeScene();
-    auto scene = engine.MakeScene();
     engine.AddScene(scene);
     // Load sounds
-    auto& soundManager = engine.GetSoundManager();
+    auto& soundManager = scene->GetSoundManager();
 
     soundManager.RegisterSound(gResourcePath + "sfx_jump.ogg", "jump");
     soundManager.RegisterSound(gResourcePath + "sfx_jump-high.ogg", "wallJump");
@@ -192,7 +191,7 @@ int main(int argc, char* argv[]) {
     soundManager.RegisterSound(gResourcePath + "laserLarge_000.ogg", "dash");
 
     // Register star sprite
-    ECSEngine::SpriteID starSpriteID = engine.GetSpriteManager().RegisterTexture(
+    ECSEngine::SpriteID starSpriteID = scene->GetSpriteManager().RegisterTexture(
         gResourcePath + "spritesheet-tiles-default.png",
         {{640.0f, 320.0f}, 64.0f, 64.0f}
     );
@@ -202,8 +201,8 @@ int main(int argc, char* argv[]) {
     LoadMap(*scene, gResourcePath, "world.map", starSpriteID);
 
     // Place player
-    auto& entityManager = engine.GetEntityManager();
-    auto& spriteManager = engine.GetSpriteManager();
+    auto& entityManager = scene->GetEntityManager();
+    auto& spriteManager = scene->GetSpriteManager();
 
     ECSEngine::EntityID playerID = entityManager.CreateEntity("Player");
 
@@ -324,13 +323,13 @@ int main(int argc, char* argv[]) {
     shake.offset = ECSEngine::Point2D(0.0f, 0.0f);
     entityManager.AddComponent(cameraID, shake);
 
-    engine.GetWindowManager().SetWorldScale(camera.worldUnitsPerPixel);
-    engine.GetWindowManager().SetWorldCenter(camera.position);
+    scene->GetWindowManager().SetWorldScale(camera.worldUnitsPerPixel);
+    scene->GetWindowManager().SetWorldCenter(camera.position);
 
     // Add all systems
     auto collisionEvents = std::make_shared<ECSEngine::CollisionEventQueue>();
     
-    auto& sm = engine.GetSystemManager();
+    auto& sm = scene->GetSystemManager();
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::InputSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::GravitySystem<COMPONENTS>>());

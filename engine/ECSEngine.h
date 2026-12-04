@@ -24,9 +24,6 @@ namespace ECSEngine {
 template <typename... Components>
 class EngineView {
 public:
-    virtual SoundManager& GetSoundManager() = 0;
-    virtual SpriteManager& GetSpriteManager() = 0;
-    virtual EntityManager<Components...>& GetEntityManager() = 0;
     virtual WindowManager& GetWindowManager() = 0;
     virtual ~EngineView() = default;
     virtual std::shared_ptr<SceneView<Components...>> GetScene() = 0;
@@ -42,15 +39,11 @@ public:
 
     void Run();
 
-    SoundManager& GetSoundManager() override { return mSoundManager; }
 
-    SpriteManager& GetSpriteManager() override { return mSpriteManager; }
 
-    EntityManager<Components...>& GetEntityManager() override { return mEntityManager; }
 
     WindowManager& GetWindowManager() override { return mWindowManager; }
 
-    SystemManager<Components...>& GetSystemManager() { return mSystemManager; }
 
     std::shared_ptr<SceneView<Components...>> GetScene() override {
         if (mScenes.empty()) {
@@ -73,10 +66,6 @@ private:
     bool ProcessEvents();
     void DebugDraw();
 
-    EntityManager<Components...> mEntityManager;
-    SystemManager<Components...> mSystemManager;
-    SpriteManager mSpriteManager;
-    SoundManager mSoundManager;
     WindowManager mWindowManager;
     std::vector<std::shared_ptr<SceneView<Components...>>> mScenes;
     std::vector<std::shared_ptr<SceneView<Components...>>> mNewScenes;
@@ -188,26 +177,26 @@ void ECSEngine<Components...>::DebugDraw() {
     auto& entityManager = scene->GetEntityManager();
     auto& windowManager = scene->GetWindowManager();
 
-    auto& collisions = mEntityManager.template GetComponentStorage<CollisionComponent>();
+    auto& collisions = entityManager.template GetComponentStorage<CollisionComponent>();
 
     for (size_t i = 0; i < collisions.mStorage.size(); i++) {
         EntityID id = collisions.mOwners[i];
 
-        if (!mEntityManager.IsValidEntity(id)) continue;
-        if (!mEntityManager.template HasComponent<LocationComponent>(id)) continue;
+        if (!entityManager.IsValidEntity(id)) continue;
+        if (!entityManager.template HasComponent<LocationComponent>(id)) continue;
 
         auto& collision = collisions.mStorage[i];
-        auto& location = mEntityManager.template GetComponent<LocationComponent>(id);
+        auto& location = entityManager.template GetComponent<LocationComponent>(id);
 
         Rect bounds = collision.collisionBox;
         bounds.topLeft.x += location.loc.x;
         bounds.topLeft.y += location.loc.y;
 
         if (collision.staticEntity) {
-            mWindowManager.DebugFrameRect(bounds, 255, 0, 0);
+            windowManager.DebugFrameRect(bounds, 255, 0, 0);
         }
         else {
-            mWindowManager.DebugFrameRect(bounds, 0, 255, 0);
+            windowManager.DebugFrameRect(bounds, 0, 255, 0);
         }
     }
 }
