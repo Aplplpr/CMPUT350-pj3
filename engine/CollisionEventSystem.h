@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 
 #include <memory>
 #include <string>
@@ -25,9 +26,9 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& entityManager = engine->GetEntityManager();
-        auto& soundManager = engine->GetSoundManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& entityManager = scene->GetEntityManager();
+        auto& soundManager = scene->GetSoundManager();
 
         // Handle jump sounds
         auto& inputs = entityManager.template GetComponentStorage<InputComponent>();

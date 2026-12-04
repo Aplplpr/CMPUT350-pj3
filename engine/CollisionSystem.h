@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -383,8 +384,8 @@ public:
         static const std::string name("CollisionSystem");
         return name;
     }
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& manager = engine->GetEntityManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& manager = scene->GetEntityManager();
         auto& colliders = manager.template GetComponentStorage<CollisionComponent>();
         std::unordered_set<CollisionPairKey, CollisionPairHash> current;
         std::vector<EntityID> dynamics;

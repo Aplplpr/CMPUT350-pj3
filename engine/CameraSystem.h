@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 
 #include <unordered_map>
 
@@ -21,9 +22,9 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& entityManager = engine->GetEntityManager();
-        auto& windowManager = engine->GetWindowManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& entityManager = scene->GetEntityManager();
+        auto& windowManager = scene->GetWindowManager();
         auto& cameras = entityManager.template GetComponentStorage<CameraComponent>();
 
         for (size_t i = 0; i < cameras.mStorage.size(); i++) {

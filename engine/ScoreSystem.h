@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 #include "ScoreComponent.h"
 #include "SpriteComponent.h"
 
@@ -13,8 +14,8 @@ public:
     }
 
     
-tSystemReturn Run(EngineView<Components...>* engine) override {
-    auto& entityManager = engine->GetEntityManager();
+tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+    auto& entityManager = scene->GetEntityManager();
     auto& scores = entityManager.template GetComponentStorage<ScoreComponent>();
 
     for (size_t i = 0; i < scores.mStorage.size(); i++) {

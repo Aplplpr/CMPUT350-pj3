@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 
 #include <cstdlib>
 
@@ -20,8 +21,8 @@ public:
     }
 
     
-tSystemReturn Run(EngineView<Components...>* engine) override {
-    auto& entityManager = engine->GetEntityManager();
+tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+    auto& entityManager = scene->GetEntityManager();
     auto& spawners = entityManager.template GetComponentStorage<SpawnComponent>();
 
     for (size_t i = 0; i < spawners.mStorage.size(); i++) {

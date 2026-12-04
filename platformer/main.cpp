@@ -32,16 +32,14 @@ std::string gResourcePath = "../assets/";
         ECSEngine::CameraFollower, ECSEngine::InputComponent, ECSEngine::GravityComponent,     \
         ECSEngine::CameraShake, ECSEngine::ScoreComponent, ECSEngine::RespawnComponent
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
-
+using Scene = ECSEngine::SceneView<COMPONENTS>;
 struct TileInfo {
     std::string texturePath;
     ECSEngine::Rect sourceRect;
     ECSEngine::Rect collisionRect;
 };
 
-void LoadMap(Engine& engine, const std::string& path, const std::string& file, ECSEngine::SpriteID starSpriteID) {
-    std::ifstream mapFile(path + file);
-
+void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::SpriteID starSpriteID) {    std::ifstream mapFile(path + file);
     if (!mapFile.is_open()) {
         std::cerr << "Failed to open map: " << path + file << "\n";
         return;
@@ -105,8 +103,8 @@ void LoadMap(Engine& engine, const std::string& path, const std::string& file, E
         return;
     }
 
-    auto& entityManager = engine.GetEntityManager();
-    auto& spriteManager = engine.GetSpriteManager();
+    auto& entityManager = scene.GetEntityManager();
+    auto& spriteManager = scene.GetSpriteManager();
 
     // Read and create each tile
     for (int row = 0; row < gridHeight; row++) {
@@ -180,7 +178,9 @@ int main(int argc, char* argv[]) {
 
     // Engine test code
     Engine engine(1024, 768, "Test Engine");
-
+    auto scene = engine.MakeScene();
+    auto scene = engine.MakeScene();
+    engine.AddScene(scene);
     // Load sounds
     auto& soundManager = engine.GetSoundManager();
 
@@ -198,8 +198,8 @@ int main(int argc, char* argv[]) {
     );
 
     // Load maps
-    LoadMap(engine, gResourcePath, "sky.map", starSpriteID);
-    LoadMap(engine, gResourcePath, "world.map", starSpriteID);
+    LoadMap(*scene, gResourcePath, "sky.map", starSpriteID);
+    LoadMap(*scene, gResourcePath, "world.map", starSpriteID);
 
     // Place player
     auto& entityManager = engine.GetEntityManager();

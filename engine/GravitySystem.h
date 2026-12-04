@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 #include <type_traits>
 #include "InputSystem.h"
 #include <cmath>
@@ -27,8 +28,8 @@ public:
 		static const std::string name("GravitySystem");
 		return name;
 	}
-	tSystemReturn Run(EngineView<Components...>* engine) override {
-		auto& manager = engine->GetEntityManager();
+	tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+		auto& manager = scene->GetEntityManager();
 		auto& gravities = manager.template GetComponentStorage<GravityComponent>();
 		for (std::size_t i = 0; i < gravities.mStorage.size(); ++i) {
 			EntityID id = gravities.mOwners[i];

@@ -17,7 +17,8 @@
 #include "WindowManager.h"
 #include <SFML/Graphics.hpp>
 #include <SFML/Window.hpp>
-
+#include <memory>
+#include "Scene.h"
 namespace ECSEngine {
 
 template <typename... Components>
@@ -27,6 +28,10 @@ public:
     virtual SpriteManager& GetSpriteManager() = 0;
     virtual EntityManager<Components...>& GetEntityManager() = 0;
     virtual WindowManager& GetWindowManager() = 0;
+    virtual ~EngineView() = default;
+    virtual std::shared_ptr<SceneView<Components...>> GetScene() = 0;
+    virtual std::shared_ptr<SceneView<Components...>> MakeScene() = 0;
+    virtual void AddScene(std::shared_ptr<SceneView<Components...>> scene) = 0;
 };
 
 template <typename... Components>
@@ -47,6 +52,23 @@ public:
 
     SystemManager<Components...>& GetSystemManager() { return mSystemManager; }
 
+    std::shared_ptr<SceneView<Components...>> GetScene() override {
+        if (mScenes.empty()) {
+            return nullptr;
+        }
+        return mScenes.back();
+    }
+
+    std::shared_ptr<SceneView<Components...>> MakeScene() override {
+        return std::make_shared<ECSScene<Components...>>(mWindowManager);
+    }
+
+    void AddScene(std::shared_ptr<SceneView<Components...>> scene) override {
+        if (scene) {
+            mNewScenes.push_back(scene);
+        }
+    }
+
 private:
     bool ProcessEvents();
     void DebugDraw();
@@ -56,7 +78,8 @@ private:
     SpriteManager mSpriteManager;
     SoundManager mSoundManager;
     WindowManager mWindowManager;
-
+    std::vector<std::shared_ptr<SceneView<Components...>>> mScenes;
+    std::vector<std::shared_ptr<SceneView<Components...>>> mNewScenes;
     // For debugging - pause and step the engine
     bool running, step;
     int debug;
@@ -77,28 +100,37 @@ template <typename... Components>
 void ECSEngine<Components...>::Run() {
     auto window = mWindowManager.GetWindow();
     window->setFramerateLimit(60);
+
     while (window->isOpen()) {
+        for (auto& scene : mNewScenes) {
+            mScenes.push_back(scene);
+        }
+        mNewScenes.clear();
+        if (mScenes.empty()) {
+            break;
+        }
+        auto scene = GetScene();
         if (!ProcessEvents()) {
             break;
         }
-
         window->clear();
-
-        if (!mSystemManager.Run(this)) {
-            window->close();
-            break;
+        tSceneReturn result = scene->DoOneFrame(this);
+        if (result == kSceneContinue) {
+            DebugDraw();
         }
-
-        DebugDraw();
         window->display();
+        if (result == kSceneDone) {
+            mScenes.pop_back();
+        }
     }
 }
 
 template <typename... Components>
 bool ECSEngine<Components...>::ProcessEvents() {
     auto window = mWindowManager.GetWindow();
-    auto& inputs = mEntityManager.template GetComponentStorage<InputComponent>().mStorage;
-
+    auto scene = GetScene();
+    auto& entityManager = scene->GetEntityManager();
+    auto& inputs = entityManager.template GetComponentStorage<InputComponent>().mStorage;
     // Save the previous frame's keyboard state
     for (auto& input : inputs) {
         input.lastKeydown = input.keydown;
@@ -152,6 +184,9 @@ bool ECSEngine<Components...>::ProcessEvents() {
 template <typename... Components>
 void ECSEngine<Components...>::DebugDraw() {
     if (debug == 0) return;
+    auto scene = GetScene();
+    auto& entityManager = scene->GetEntityManager();
+    auto& windowManager = scene->GetWindowManager();
 
     auto& collisions = mEntityManager.template GetComponentStorage<CollisionComponent>();
 

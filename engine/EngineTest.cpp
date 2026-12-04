@@ -186,10 +186,10 @@ void TestComponentLifetime() {
 
 // Test views do not open a window. They expose an EntityManager to the systems.
 template <typename... Components>
-class UnitTestView : public EngineView<Components...> {
+class UnitTestView : public SceneView<Components...> {
 public:
     EntityManager<Components...> entities;
-
+    SystemManager<Components...> systems;
     EntityManager<Components...>& GetEntityManager() override {
         return entities;
     }
@@ -201,6 +201,16 @@ public:
     }
     WindowManager& GetWindowManager() override {
         throw std::logic_error("WindowManager is not used by these tests");
+    }
+    SystemManager<Components...>& GetSystemManager() override {
+        return systems;
+    }
+
+    tSceneReturn DoOneFrame(EngineView<Components...>* engine) override {
+        if (systems.Run(engine, this) == kExit) {
+            return kSceneDone;
+        }
+        return kSceneContinue;
     }
 };
 

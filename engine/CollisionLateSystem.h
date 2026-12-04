@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 #include <cstddef>
 #include <memory>
 #include <iostream>
@@ -17,8 +18,8 @@ template <typename... Components>
             return name;
         }
 
-        tSystemReturn Run(EngineView<Components...>* engine) override { 
-            auto& manager = engine->GetEntityManager();
+        tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override { 
+            auto& manager = scene->GetEntityManager();
             auto& collisions = manager.template GetComponentStorage<CollisionComponent>();
             for (std::size_t i = 0; i < collisions.mStorage.size(); ++i) {
                 EntityID id = collisions.mOwners[i];

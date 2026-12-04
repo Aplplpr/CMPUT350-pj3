@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
@@ -39,8 +40,8 @@ public:
         return name;
     }
     
-tSystemReturn Run(EngineView<Components...>* engine) override {
-    auto& manager = engine->GetEntityManager();
+tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+    auto& manager = scene->GetEntityManager();
     auto& inputs = manager.template GetComponentStorage<InputComponent>();
     for (std::size_t i = 0; i < inputs.mStorage.size(); ++i) {
         if (!manager.IsValidEntity(inputs.mOwners[i])) {

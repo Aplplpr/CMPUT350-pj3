@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene.h"
 
 #include <bitset>
 #include <unordered_map>
@@ -25,10 +26,10 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& entityManager = engine->GetEntityManager();
-        auto& spriteManager = engine->GetSpriteManager();
-        auto& windowManager = engine->GetWindowManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& entityManager = scene->GetEntityManager();
+        auto& spriteManager = scene->GetSpriteManager();
+        auto& windowManager = scene->GetWindowManager();
 
         auto& sprites = entityManager.template GetComponentStorage<SpriteComponent>();
 
