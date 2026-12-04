@@ -2,6 +2,7 @@
 #include <sstream>
 #include <unordered_map>
 #include <memory>
+#include <vector>
 
 #include "CameraSystem.h"
 #include "CollisionComponent.h"
@@ -25,12 +26,22 @@
 #include "CollisionEvents.h"
 #include "CollisionEventSystem.h"
 
+#include "ShootingComponent.h"
+#include "BulletComponent.h"
+#include "ShootingSystem.h"
+#include "BulletSystem.h"
+#include "CrateComponent.h"
+
 std::string gResourcePath = "../assets/";
-#define COMPONENTS                                                                             \
-    ECSEngine::LocationComponent, ECSEngine::MovementComponent, ECSEngine::CollisionComponent, \
-        ECSEngine::SpriteComponent, ECSEngine::SpawnComponent, ECSEngine::CameraComponent,     \
-        ECSEngine::CameraFollower, ECSEngine::InputComponent, ECSEngine::GravityComponent,     \
-        ECSEngine::CameraShake, ECSEngine::ScoreComponent, ECSEngine::RespawnComponent
+#define COMPONENTS \
+    ECSEngine::LocationComponent, ECSEngine::MovementComponent, \
+    ECSEngine::CollisionComponent, ECSEngine::SpriteComponent, \
+    ECSEngine::SpawnComponent, ECSEngine::CameraComponent, \
+    ECSEngine::CameraFollower, ECSEngine::InputComponent, \
+    ECSEngine::GravityComponent, ECSEngine::CameraShake, \
+    ECSEngine::ScoreComponent, ECSEngine::RespawnComponent, \
+    ECSEngine::ShootingComponent, ECSEngine::BulletComponent, \
+    ECSEngine::CrateComponent
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
 using Scene = ECSEngine::SceneView<COMPONENTS>;
 struct TileInfo {
@@ -39,7 +50,9 @@ struct TileInfo {
     ECSEngine::Rect collisionRect;
 };
 
-void LoadMap(Scene& scene, const std::string& path, const std::string& file) {    std::ifstream mapFile(path + file);
+void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::Rect& mapBounds)  {    
+    std::ifstream mapFile(path + file);
+
     if (!mapFile.is_open()) {
         std::cerr << "Failed to open map: " << path + file << "\n";
         return;
@@ -103,8 +116,15 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file) {  
         return;
     }
 
+    mapBounds = {
+        {originX, originY},
+        gridWidth * tileWidth,
+        gridHeight * tileHeight
+    };
+
     auto& entityManager = scene.GetEntityManager();
     auto& spriteManager = scene.GetSpriteManager();
+    std::vector<ECSEngine::Point2D> cratePositions;
 
     // Read and create each tile
     for (int row = 0; row < gridHeight; row++) {
@@ -119,6 +139,16 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file) {  
 
             if (symbol == '.') continue;
 
+            // Create the floor first and save the crate position.
+            if (symbol == 'C') {
+                cratePositions.push_back(ECSEngine::Point2D(
+                    originX + col * tileWidth,
+                    originY + row * tileHeight
+                ));
+
+                symbol = 'F';
+            }
+
             auto it = dictionary.find(symbol);
             if (it == dictionary.end()) {
                 std::cerr << "Unknown tile: " << symbol << "\n";
@@ -131,9 +161,6 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file) {  
 
             if (symbol == '#') {
                 entityName = "Wall";
-            }
-            else if (symbol == 'C') {
-                entityName = "Crate";
             }
 
             ECSEngine::EntityID id = entityManager.CreateEntity(entityName);
@@ -153,7 +180,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file) {  
             sprite.worldSpace = true;
             entityManager.AddComponent(id, sprite);
 
-            // Only solid tiles need collision components.
+                        // Only solid tiles need collision components.
             if (dictionaryType == 2 &&
                 tile.collisionRect.width > 0 &&
                 tile.collisionRect.height > 0) {
@@ -164,7 +191,47 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file) {  
                 collision.collisionBox = tile.collisionRect;
                 entityManager.AddComponent(id, collision);
             }
+        }
+    }
 
+    // Create crates after all floor and wall sprites.
+    if (!cratePositions.empty()) {
+        auto it = dictionary.find('C');
+
+        if (it == dictionary.end()) {
+            std::cerr << "Missing crate tile definition\n";
+            return;
+        }
+
+        TileInfo& tile = it->second;
+
+        ECSEngine::SpriteID crateSpriteID = spriteManager.RegisterTexture(
+            path + tile.texturePath, tile.sourceRect
+        );
+
+        for (const auto& position : cratePositions) {
+            ECSEngine::EntityID id = entityManager.CreateEntity("Crate");
+
+            ECSEngine::LocationComponent location;
+            location.loc = position;
+            entityManager.AddComponent(id, location);
+
+            ECSEngine::SpriteComponent sprite;
+            sprite.textureID = crateSpriteID;
+            sprite.bounds = {{0.0f, 0.0f}, tileWidth, tileHeight};
+            sprite.worldSpace = true;
+            entityManager.AddComponent(id, sprite);
+
+            ECSEngine::CollisionComponent collision;
+            collision.kind = ECSEngine::CollisionKind::Terrain;
+            collision.staticEntity = true;
+            collision.collisionBox = tile.collisionRect;
+            entityManager.AddComponent(id, collision);
+
+            ECSEngine::CrateComponent crate;
+            crate.tileWidth = tileWidth;
+            crate.tileHeight = tileHeight;
+            entityManager.AddComponent(id, crate);
         }
     }
 }
@@ -184,7 +251,8 @@ int main(int argc, char* argv[]) {
 
     // Load maps
     // Load the collision test room.
-    LoadMap(*scene, gResourcePath, "test.map");
+    ECSEngine::Rect mapBounds{};
+    LoadMap(*scene, gResourcePath, "test.map", mapBounds);
 
     // Place player
     auto& entityManager = scene->GetEntityManager();
@@ -241,6 +309,16 @@ int main(int argc, char* argv[]) {
     ECSEngine::InputComponent playerInput(playerID);
     entityManager.AddComponent(playerID, playerInput);
 
+    // Initialize player shooting and ammo
+    ECSEngine::ShootingComponent playerShooting;
+    entityManager.AddComponent(playerID, playerShooting);
+
+    // Register temporary bullet sprite
+    ECSEngine::SpriteID bulletSpriteID = spriteManager.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png",
+        {{640.0f, 320.0f}, 64.0f, 64.0f}
+    );
+
     // Add gameplay systems
     auto& sm = scene->GetSystemManager();
 
@@ -248,8 +326,12 @@ int main(int argc, char* argv[]) {
     sm.AddSystem(std::make_unique<ECSEngine::TopDownInputSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
+
+    sm.AddSystem(std::make_unique<ECSEngine::ShootingSystem<COMPONENTS>>(bulletSpriteID));
+    sm.AddSystem(std::make_unique<ECSEngine::BulletSystem<COMPONENTS>>(mapBounds));
+
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
-    
+
     engine.Run();
     return 0;
 }

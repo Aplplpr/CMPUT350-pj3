@@ -1,0 +1,127 @@
+#pragma once
+
+#include <iostream>
+#include "Scene.h"
+#include "SystemManager.h"
+#include "InputComponent.h"
+#include "LocationComponent.h"
+#include "SpriteComponent.h"
+#include "Keyboard.h"
+#include "ShootingComponent.h"
+#include "BulletComponent.h"
+
+namespace ECSEngine {
+
+template <typename... Components>
+class ShootingSystem : public System<Components...> {
+public:
+    explicit ShootingSystem(SpriteID bulletSpriteID)
+        : mBulletSpriteID(bulletSpriteID) {}
+
+    const std::string& GetName() const override {
+        static const std::string name("ShootingSystem");
+        return name;
+    }
+
+    tSystemReturn Run(EngineView<Components...>*,
+                      SceneView<Components...>* scene) override {
+
+        auto& manager = scene->GetEntityManager();
+        auto& shooters =
+            manager.template GetComponentStorage<ShootingComponent>();
+
+        for (size_t i = 0; i < shooters.mStorage.size(); i++) {
+            EntityID id = shooters.mOwners[i];
+
+            if (!manager.IsValidEntity(id)) continue;
+            if (!manager.template HasComponent<InputComponent>(id)) continue;
+            if (!manager.template HasComponent<LocationComponent>(id)) continue;
+
+            auto& shooting = shooters.mStorage[i];
+
+            // Update shooting cooldown.
+            if (shooting.cooldown > 0) {
+                shooting.cooldown--;
+            }
+
+            if (shooting.cooldown > 0 || shooting.ammo <= 0) {
+                continue;
+            }
+
+            const auto& input =
+                manager.template GetComponent<InputComponent>(id);
+
+            Point2D direction(0.0f, 0.0f);
+
+            // Only allow four cardinal shooting directions.
+            if (input.keydown[Key::Up]) {
+                direction.y = -1.0f;
+            }
+            else if (input.keydown[Key::Down]) {
+                direction.y = 1.0f;
+            }
+            else if (input.keydown[Key::Left]) {
+                direction.x = -1.0f;
+            }
+            else if (input.keydown[Key::Right]) {
+                direction.x = 1.0f;
+            }
+            else {
+                continue;
+            }
+
+            Point2D playerPosition =
+                manager.template GetComponent<LocationComponent>(id).loc;
+
+            SpawnBullet(scene, playerPosition, direction);
+
+            shooting.ammo--;
+            shooting.cooldown = shooting.cooldownFrames;
+
+            std::cout << "Ammo: " << shooting.ammo << "\n";
+        }
+
+        return kContinue;
+    }
+
+private:
+    SpriteID mBulletSpriteID;
+    float mBulletSpeed = 640.0f;
+
+    void SpawnBullet(SceneView<Components...>* scene,
+                     Point2D playerPosition, Point2D direction) {
+
+        auto& manager = scene->GetEntityManager();
+
+        EntityID bulletID = manager.CreateEntity("Bullet");
+
+        LocationComponent location;
+
+        location.loc.x = playerPosition.x + 26.0f;
+        location.loc.y = playerPosition.y + 26.0f;
+
+        manager.AddComponent(bulletID, location);
+
+        MovementComponent movement;
+        movement.velocity.x = direction.x * mBulletSpeed;
+        movement.velocity.y = direction.y * mBulletSpeed;
+
+        manager.AddComponent(bulletID, movement);
+
+        SpriteComponent sprite;
+        sprite.textureID = mBulletSpriteID;
+        sprite.bounds = {{0.0f, 0.0f}, 12.0f, 12.0f};
+        sprite.worldSpace = true;
+        sprite.animated = false;
+
+        manager.AddComponent(bulletID, sprite);
+
+        BulletComponent bullet;
+        bullet.direction = direction;
+        bullet.previousPosition = location.loc;
+
+        manager.AddComponent(bulletID, bullet);
+    }
+};
+
+}  // namespace ECSEngine
