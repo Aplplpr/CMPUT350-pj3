@@ -15,7 +15,9 @@
 #include "LocationComponent.h"
 #include "SpriteComponent.h"
 #include "CollisionComponent.h"
-
+#include <SFML/Graphics/Vertex.hpp>
+#include <SFML/Graphics/VertexArray.hpp>
+#include <SFML/Graphics/RenderStates.hpp>
 namespace ECSEngine {
 
 template <typename... Components>
@@ -32,7 +34,7 @@ public:
         auto& windowManager = scene->GetWindowManager();
 
         auto& sprites = entityManager.template GetComponentStorage<SpriteComponent>();
-
+                sf::VertexArray vertices(sf::PrimitiveType::Triangles);
         for (size_t i = 0; i < sprites.mStorage.size(); i++) {
             EntityID id = sprites.mOwners[i];
 
@@ -91,13 +93,34 @@ public:
 
             if (textureRect.size.x == 0 || textureRect.size.y == 0) continue;
 
-            float scaleX = bounds.width / textureRect.size.x;
-            float scaleY = bounds.height / textureRect.size.y;
+            float left = bounds.topLeft.x;
+            float top = bounds.topLeft.y;
+            float right = left + bounds.width;
+            float bottom = top + bounds.height;
 
-            sprite.setPosition({bounds.topLeft.x, bounds.topLeft.y});
-            sprite.setScale({scaleX, scaleY});
+            float textureLeft = static_cast<float>(textureRect.position.x);
+            float textureTop = static_cast<float>(textureRect.position.y);
+            float textureRight = textureLeft + textureRect.size.x;
+            float textureBottom = textureTop + textureRect.size.y;
 
-            windowManager.GetWindow()->draw(sprite);
+            sf::Vertex topLeft{{left, top}, sf::Color::White, {textureLeft, textureTop}};
+            sf::Vertex topRight{{right, top}, sf::Color::White, {textureRight, textureTop}};
+            sf::Vertex bottomLeft{{left, bottom}, sf::Color::White, {textureLeft, textureBottom}};
+            sf::Vertex bottomRight{{right, bottom}, sf::Color::White, {textureRight, textureBottom}};
+
+            vertices.append(topLeft);
+            vertices.append(topRight);
+            vertices.append(bottomLeft);
+
+            vertices.append(topRight);
+            vertices.append(bottomRight);
+            vertices.append(bottomLeft);
+        }
+
+        if (vertices.getVertexCount() > 0) {
+            sf::RenderStates states;
+            states.texture = &spriteManager.GetTexture();
+            windowManager.GetWindow()->draw(vertices, states);
         }
 
         return kContinue;
