@@ -278,7 +278,7 @@ void TestA04CollisionLate() {
     collider.onRightWall = 1;
 
     PhysicsLate late;
-    Check(late.Run(&view) == kContinue, "A04 should continue");
+    Check(late.Run(nullptr, &view) == kContinue, "A04 should continue");
     Check(collider.previousOnGround == 1 &&
               collider.previousOnRightWall == 1,
           "A04 previous contact flags");
@@ -290,7 +290,7 @@ void TestA04CollisionLate() {
           "A04 world-space previous collision bounds");
 
     view.entities.GetComponent<LocationComponent>(player).loc = {120.f, 220.f};
-    late.Run(&view);
+    late.Run(nullptr, &view);
     Check(Near(collider.previousCollisionBox.topLeft.x, 125.f) &&
               Near(collider.previousCollisionBox.topLeft.y, 230.f),
           "A04 should update snapshot each frame");
@@ -306,20 +306,20 @@ void TestA05Gravity() {
         player, GravityComponent(Point2D(4.f, 8.f), 0, 2.f));
 
     PhysicsGravity gravity(0.5f);
-    gravity.Run(&view);
+    gravity.Run(nullptr, &view);
     auto& velocity =
         view.entities.GetComponent<MovementComponent>(player).velocity;
     Check(Near(velocity.x, 3.f) && Near(velocity.y, -6.f),
           "A05 upward gravity acceleration");
 
     velocity.y = 2.f;
-    gravity.Run(&view);
+    gravity.Run(nullptr, &view);
     Check(Near(velocity.y, 10.f), "A05 falling multiplier");
 
     view.entities.GetComponent<CollisionComponent>(player)
         .previousOnGround = 1;
     velocity.y = 20.f;
-    gravity.Run(&view);
+    gravity.Run(nullptr, &view);
     Check(Near(velocity.y, 0.f), "A05 grounded gravity check");
 
     // Gravity disabled for two updates (measured in physics frames).
@@ -328,10 +328,10 @@ void TestA05Gravity() {
     view.entities.GetComponent<CollisionComponent>(player)
         .previousOnGround = 0;
     velocity.y = 0.f;
-    gravity.Run(&view);
-    gravity.Run(&view);
+    gravity.Run(nullptr, &view);
+    gravity.Run(nullptr, &view);
     Check(Near(velocity.y, 0.f), "A05 disabled gravity interval");
-    gravity.Run(&view);
+    gravity.Run(nullptr, &view);
     Check(Near(velocity.y, 4.f), "A05 gravity resumes after timer");
 }
 
@@ -348,7 +348,7 @@ void TestA06Movement() {
     view.entities.AddComponent(wall, MovementComponent{{5.f, 5.f}});
 
     PhysicsMovement movement(0.5f);
-    Check(movement.Run(&view) == kContinue, "A06 should continue");
+    Check(movement.Run(nullptr, &view) == kContinue, "A06 should continue");
     const Point2D p1 =
         view.entities.GetComponent<LocationComponent>(player).loc;
     const Point2D p2 =
@@ -357,7 +357,7 @@ void TestA06Movement() {
           "A06 position = position + velocity * deltaTime");
     Check(Near(p2.x, 50.f) && Near(p2.y, 50.f),
           "A06 static entity should not move");
-    movement.Run(&view);
+    movement.Run(nullptr, &view);
     Check(Near(view.entities.GetComponent<LocationComponent>(player).loc.x, 14.f),
           "A06 movement accumulates across frames");
 }
@@ -378,27 +378,27 @@ void TestA08AndA09Input() {
     PhysicsGravity gravity;
     body.previousOnGround = 1;
     input.keydown.set(Key::Right);
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(Near(movement.velocity.x, kGroundRunAcceleration / 60.f),
           "A08 should accelerate gradually to the right");
-    system.Run(&view);
-    system.Run(&view);
+    system.Run(nullptr, &view);
+    system.Run(nullptr, &view);
     Check(Near(movement.velocity.x, 3.f * kGroundRunAcceleration / 60.f),
           "A08 acceleration should accumulate");
 
     input.keydown.reset(Key::Right);
     input.keydown.set(Key::Z);
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(input.jumpStarted && Near(movement.velocity.y, -kJumpVelocity),
           "A08 ground jump starts on new Z press");
     input.lastKeydown = input.keydown;
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(!input.jumpStarted, "A08 holding Z must not repeatedly jump");
 
     // Releasing Z early should shorten the jump.
     input.lastKeydown = input.keydown;
     input.keydown.reset(Key::Z);
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(Near(movement.velocity.y,
                -kJumpVelocity * kJumpReleaseMultiplier),
           "A09 jump release multiplier");
@@ -406,12 +406,12 @@ void TestA08AndA09Input() {
     // Dash keeps its direction and lasts multiple updates.
     input.lastKeydown = input.keydown;
     input.keydown.set(Key::C);
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(Near(movement.velocity.x, kDashVelocity) &&
               input.lastDash == kDashInterval,
           "A09 dash speed and cooldown");
     input.lastKeydown = input.keydown;
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(Near(movement.velocity.x, kDashVelocity) &&
               input.dashFramesRemaining > 0,
           "A09 dash duration");
@@ -423,14 +423,14 @@ void TestA08AndA09Input() {
     body.previousOnGround = 0;
     body.previousOnLeftWall = 1;
     movement.velocity.y = 250.f;
-    system.Run(&view);
-    gravity.Run(&view);
+    system.Run(nullptr, &view);
+    gravity.Run(nullptr, &view);
     Check(movement.velocity.y <= kWallSlideVelocity + 0.001f,
           "A09 wall slide must remain capped after gravity");
 
     input.lastKeydown = input.keydown;
     input.keydown.set(Key::Z);
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(input.jumpStarted &&
               Near(movement.velocity.x, kWallJumpVelocity) &&
               Near(movement.velocity.y, -kJumpVelocity),
@@ -442,7 +442,7 @@ void TestA08AndA09Input() {
     input.keydown.set(Key::Down);
     body.previousOnLeftWall = 0;
     movement.velocity.y = 20.f;
-    system.Run(&view);
+    system.Run(nullptr, &view);
     Check(movement.velocity.y > 20.f,
           "A09 Down key should accelerate falling");
 }
@@ -469,7 +469,7 @@ void TestA07CollisionMathAndEvents() {
     SetPreviousPosition(view, player, {2.f, -5.f});
     auto events = std::make_shared<CollisionEventQueue>();
     PhysicsCollision collision(events);
-    Check(collision.Run(&view) == kContinue, "A07 should continue");
+    Check(collision.Run(nullptr, &view) == kContinue, "A07 should continue");
     Check(view.entities.GetComponent<CollisionComponent>(player).onGround,
           "A07 player should land on floor");
     Check(Near(view.entities.GetComponent<LocationComponent>(player).loc.y, 0.f),
@@ -482,7 +482,7 @@ void TestA07CollisionMathAndEvents() {
     events->Clear();
     SetPreviousPosition(view, player,
         view.entities.GetComponent<LocationComponent>(player).loc);
-    collision.Run(&view);
+    collision.Run(nullptr, &view);
     Check(events->pending.size() == 1 &&
               events->pending[0].phase == ContactPhase::Stay,
           "A07 resting contact should emit Stay");
@@ -498,7 +498,7 @@ void TestA07CollisionMathAndEvents() {
     Check(replacement == player, "A07 test expects ID reuse");
     SetPreviousPosition(view, replacement, {2.f, -5.f});
     events->Clear();
-    collision.Run(&view);
+    collision.Run(nullptr, &view);
     Check(view.entities.GetComponent<CollisionComponent>(replacement).instanceId
               != previousIdentity,
           "A07 collider instance should change after ID reuse");
@@ -521,7 +521,7 @@ void TestA07StaticWallsAndStars() {
             false, {6000.f, 0.f});
         SetPreviousPosition(view, player, {0.f, 10.f});
         PhysicsCollision collision;
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(view.entities.GetComponent<CollisionComponent>(player).onRightWall,
               "A07 right wall flag after fast movement");
         Check(Near(view.entities.GetComponent<LocationComponent>(player).loc.x, 40.f),
@@ -540,7 +540,7 @@ void TestA07StaticWallsAndStars() {
             false, {0.f, 100.f});
         SetPreviousPosition(view, star, {0.f, 5.f});
         PhysicsCollision collision;
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(Near(view.entities.GetComponent<MovementComponent>(star).velocity.y, -65.f),
               "A07 star should bounce upward with loss of speed");
         (void)floor;
@@ -557,7 +557,7 @@ void TestA07StaticWallsAndStars() {
             {{0.f, 0.f}, 10.f, 10.f}, CollisionKind::Star,
             false, {-100.f, 0.f});
         PhysicsCollision collision;
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(view.entities.GetComponent<MovementComponent>(first).velocity.x < 0.f &&
               view.entities.GetComponent<MovementComponent>(second).velocity.x > 0.f,
               "A07 star-star impulse should reverse velocities");
@@ -573,7 +573,7 @@ void TestA07StaticWallsAndStars() {
             {{0.f, 0.f}, 10.f, 10.f}, CollisionKind::Star);
         auto events = std::make_shared<CollisionEventQueue>();
         PhysicsCollision collision(events);
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(events->pending.size() == 1 &&
               events->pending[0].phase == ContactPhase::Begin,
               "A07 Player/Star event Begin");
@@ -597,7 +597,7 @@ void TestA07EdgeCases() {
                              CollisionKind::Player, false, {0.f, -300.f});
         SetPreviousPosition(view, player, {0.f, 20.f});
         PhysicsCollision collision;
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(view.entities.GetComponent<CollisionComponent>(player).onCeiling,
               "A07 ceiling contact flag");
         Check(Near(view.entities.GetComponent<LocationComponent>(player).loc.y, 10.f) &&
@@ -615,7 +615,7 @@ void TestA07EdgeCases() {
                        CollisionKind::Player, false, {-6000.f, 0.f});
         SetPreviousPosition(view, player, {40.f, 10.f});
         PhysicsCollision collision;
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(view.entities.GetComponent<CollisionComponent>(player).onLeftWall,
               "A07 left wall contact flag");
         Check(Near(view.entities.GetComponent<LocationComponent>(player).loc.x, 12.f),
@@ -633,7 +633,7 @@ void TestA07EdgeCases() {
         SetPreviousPosition(view, star, {50.f, 0.f});
         auto events = std::make_shared<CollisionEventQueue>();
         PhysicsCollision collision(events);
-        collision.Run(&view);
+        collision.Run(nullptr, &view);
         Check(events->pending.size() == 1 &&
               events->pending[0].phase == ContactPhase::Begin,
               "A07 high-speed Player/Star contact event");
@@ -655,16 +655,16 @@ void TestA10WallJumpIntegration() {
     PhysicsLate late;
     PhysicsInput inputSystem;
 
-    collision.Run(&view);
+    collision.Run(nullptr, &view);
     Check(view.entities.GetComponent<CollisionComponent>(player).onRightWall,
           "A10 A07 must detect right wall before A09 can wall jump");
-    late.Run(&view);
+    late.Run(nullptr, &view);
     Check(view.entities.GetComponent<CollisionComponent>(player)
               .previousOnRightWall,
           "A10 A04 must preserve previous wall contact");
     auto& input = view.entities.GetComponent<InputComponent>(player);
     input.keydown.set(Key::Z);
-    inputSystem.Run(&view);
+    inputSystem.Run(nullptr, &view);
     const auto& velocity =
         view.entities.GetComponent<MovementComponent>(player).velocity;
     Check(input.jumpStarted && Near(velocity.x, -kWallJumpVelocity) &&
@@ -691,11 +691,11 @@ void TestA10Pipeline() {
 
     // The real system order: Late -> Input -> Gravity -> Movement -> Collision.
     auto frame = [&]() {
-        late.Run(&view);
-        input.Run(&view);
-        gravity.Run(&view);
-        movement.Run(&view);
-        collision.Run(&view);
+        late.Run(nullptr, &view);
+        input.Run(nullptr, &view);
+        gravity.Run(nullptr, &view);
+        movement.Run(nullptr, &view);
+        collision.Run(nullptr, &view);
         auto& keys = view.entities.GetComponent<InputComponent>(player);
         keys.lastKeydown = keys.keydown;
     };
