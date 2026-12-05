@@ -39,7 +39,7 @@ struct TileInfo {
     ECSEngine::Rect collisionRect;
 };
 
-void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::SpriteID starSpriteID, int layer, float parallaxFactor) {
+void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::SpriteID starSpriteID) {
     std::ifstream mapFile(path + file);
     if (!mapFile.is_open()) {
         std::cerr << "Failed to open map: " << path + file << "\n";
@@ -143,8 +143,6 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             );
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
-            sprite.layer = layer;
-            sprite.parallaxFactor = parallaxFactor;
             entityManager.AddComponent(id, sprite);
 
             if (dictionaryType == 2) {
@@ -200,9 +198,8 @@ int main(int argc, char* argv[]) {
     );
 
     // Load maps
-    LoadMap(*scene, gResourcePath, "sky.map", starSpriteID, -20, 0.2f);
-    LoadMap(*scene, gResourcePath, "midground.map", starSpriteID, -10, 0.5f);
-    LoadMap(*scene, gResourcePath, "world.map", starSpriteID, 0, 1.f);
+    LoadMap(*scene, gResourcePath, "sky.map", starSpriteID);
+    LoadMap(*scene, gResourcePath, "world.map", starSpriteID);
 
     // Place player
     auto& entityManager = scene->GetEntityManager();
@@ -258,7 +255,6 @@ int main(int argc, char* argv[]) {
     playerSprite.worldSpace = true;
     playerSprite.animated = true;
 
-    playerSprite.layer = 10;
     entityManager.AddComponent(playerID, playerSprite);
 
 

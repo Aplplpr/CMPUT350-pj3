@@ -25,6 +25,11 @@ set(ECS_ENGINE_FILES
     ECSEngine.h
     Entity.h
     CollisionEvents.h
+    ParticleEmitter.h
+    SceneEffects.h
+    ParallaxLayers.h
+    Scene.h
+    SceneView.h
     MathUtil.h
     Keyboard.h
 )
@@ -45,6 +50,7 @@ set(ECS_SYSTEM_FILES
     CollisionEventSystem.h
     ScoreSystem.h
     SpriteSystem.h
+    ParticleSystem.h
     CollisionSystem.h
     CollisionLateSystem.h
     SpawnSystem.h
@@ -56,6 +62,7 @@ set(ECS_SYSTEM_FILES
 set(ECS_MANAGER_FILES
     EntityManager.h
     SoundManager.h SoundManager.cpp
+    ShaderManager.h ShaderManager.cpp
     SpriteManager.h SpriteManager.cpp
     SystemManager.h
     WindowManager.h WindowManager.cpp

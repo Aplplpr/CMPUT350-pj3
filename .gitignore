@@ -76,4 +76,3 @@ xcuserdata/
 cmake-build-*/
 .DS_Store
 build/
-!assets/midground.map
