@@ -8,6 +8,7 @@
 #include "SpriteComponent.h"
 #include "BulletComponent.h"
 #include "CrateComponent.h"
+#include "ExitComponent.h"
 
 namespace ECSEngine {
 
@@ -196,6 +197,27 @@ private:
         // Do not allow crates to leave the map.
         if (!InsideMap(targetBounds)) {
             return false;
+        }
+
+        // Exit tiles cannot be occupied by crates, even when unlocked.
+        auto& exits =
+            manager.template GetComponentStorage<ExitComponent>();
+
+        for (EntityID exitID : exits.mOwners) {
+            const auto& exit =
+                manager.template GetComponent<ExitComponent>(exitID);
+
+            const auto& exitLocation =
+                manager.template GetComponent<LocationComponent>(exitID);
+
+            Rect exitBounds = exit.collisionBox;
+
+            exitBounds.topLeft.x += exitLocation.loc.x;
+            exitBounds.topLeft.y += exitLocation.loc.y;
+
+            if (CollisionMath::Overlaps(targetBounds, exitBounds)) {
+                return false;
+            }
         }
 
         auto& colliders =

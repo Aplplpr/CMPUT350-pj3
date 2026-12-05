@@ -3,7 +3,8 @@
 namespace ECSEngine {
 
 struct ShootingComponent {
-    int ammo = 20;
+    int initialAmmo = 20;
+    int ammo = initialAmmo;
     int cooldown = 0;
     int cooldownFrames = 15;
 };

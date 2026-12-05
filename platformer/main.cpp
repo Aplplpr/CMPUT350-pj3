@@ -31,6 +31,10 @@
 #include "ShootingSystem.h"
 #include "BulletSystem.h"
 #include "CrateComponent.h"
+#include "GoalComponent.h"
+#include "ExitComponent.h"
+#include "GoalSystem.h"
+#include "LevelResetSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -41,7 +45,8 @@ std::string gResourcePath = "../assets/";
     ECSEngine::GravityComponent, ECSEngine::CameraShake, \
     ECSEngine::ScoreComponent, ECSEngine::RespawnComponent, \
     ECSEngine::ShootingComponent, ECSEngine::BulletComponent, \
-    ECSEngine::CrateComponent
+    ECSEngine::CrateComponent, \
+    ECSEngine::GoalComponent, ECSEngine::ExitComponent
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
 using Scene = ECSEngine::SceneView<COMPONENTS>;
 struct TileInfo {
@@ -162,6 +167,12 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             if (symbol == '#') {
                 entityName = "Wall";
             }
+            else if (symbol == 'G') {
+                entityName = "Goal";
+            }
+            else if (symbol == 'E') {
+                entityName = "Exit";
+            }
 
             ECSEngine::EntityID id = entityManager.CreateEntity(entityName);
 
@@ -180,7 +191,29 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             sprite.worldSpace = true;
             entityManager.AddComponent(id, sprite);
 
-                        // Only solid tiles need collision components.
+            // Goal tiles are non-solid.
+            if (symbol == 'G') {
+                ECSEngine::GoalComponent goal;
+                entityManager.AddComponent(id, goal);
+            }
+
+            // Exits start locked.
+            if (symbol == 'E') {
+                ECSEngine::ExitComponent exit;
+
+                exit.lockedSpriteID = sprite.textureID;
+
+                exit.unlockedSpriteID = spriteManager.RegisterTexture(
+                    path + "spritesheet-tiles-default.png",
+                    {{640.0f, 768.0f}, 64.0f, 64.0f}
+                );
+
+                exit.collisionBox = tile.collisionRect;
+
+                entityManager.AddComponent(id, exit);
+            }
+
+            // Only solid tiles need collision components.
             if (dictionaryType == 2 &&
                 tile.collisionRect.width > 0 &&
                 tile.collisionRect.height > 0) {
@@ -215,6 +248,11 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             ECSEngine::LocationComponent location;
             location.loc = position;
             entityManager.AddComponent(id, location);
+
+            // Save the initial crate position for level reset.
+            ECSEngine::RespawnComponent respawn;
+            respawn.loc = position;
+            entityManager.AddComponent(id, respawn);
 
             ECSEngine::SpriteComponent sprite;
             sprite.textureID = crateSpriteID;
@@ -263,6 +301,11 @@ int main(int argc, char* argv[]) {
     ECSEngine::LocationComponent playerLocation;
     playerLocation.loc = ECSEngine::Point2D(480.0f, 352.0f);
     entityManager.AddComponent(playerID, playerLocation);
+
+    // Save the initial player position.
+    ECSEngine::RespawnComponent playerRespawn;
+    playerRespawn.loc = playerLocation.loc;
+    entityManager.AddComponent(playerID, playerRespawn);
 
     ECSEngine::MovementComponent playerMovement;
     playerMovement.velocity = ECSEngine::Point2D(0.0f, 0.0f);
@@ -329,6 +372,9 @@ int main(int argc, char* argv[]) {
 
     sm.AddSystem(std::make_unique<ECSEngine::ShootingSystem<COMPONENTS>>(bulletSpriteID));
     sm.AddSystem(std::make_unique<ECSEngine::BulletSystem<COMPONENTS>>(mapBounds));
+
+    sm.AddSystem(std::make_unique<ECSEngine::LevelResetSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::GoalSystem<COMPONENTS>>());
 
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
