@@ -24,6 +24,7 @@ struct CameraComponent {
 
 struct CameraFollower {
     EntityID entityID;  // The entity that this camera follows
+    bool followY = false;
 };
 
 struct CameraShake {
