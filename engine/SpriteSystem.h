@@ -134,6 +134,26 @@ public:
             sf::Vertex bottomLeft{{left, bottom}, sf::Color::White, {textureLeft, textureBottom}};
             sf::Vertex bottomRight{{right, bottom}, sf::Color::White, {textureRight, textureBottom}};
 
+            // Rotate texture coordinates clockwise.
+            if (component.rotation == 90) {
+                topLeft.texCoords = {textureLeft, textureBottom};
+                topRight.texCoords = {textureLeft, textureTop};
+                bottomLeft.texCoords = {textureRight, textureBottom};
+                bottomRight.texCoords = {textureRight, textureTop};
+            }
+            else if (component.rotation == 180) {
+                topLeft.texCoords = {textureRight, textureBottom};
+                topRight.texCoords = {textureLeft, textureBottom};
+                bottomLeft.texCoords = {textureRight, textureTop};
+                bottomRight.texCoords = {textureLeft, textureTop};
+            }
+            else if (component.rotation == 270) {
+                topLeft.texCoords = {textureRight, textureTop};
+                topRight.texCoords = {textureRight, textureBottom};
+                bottomLeft.texCoords = {textureLeft, textureTop};
+                bottomRight.texCoords = {textureLeft, textureBottom};
+            }
+
             vertices.append(topLeft);
             vertices.append(topRight);
             vertices.append(bottomLeft);

@@ -93,8 +93,8 @@ public:
                 manager.template GetComponent<SpriteComponent>(id);
 
             // Center the pickup inside the destroyed entity.
-            dropPosition.x += (sprite.bounds.width - 24.0f) / 2.0f;
-            dropPosition.y += (sprite.bounds.height - 24.0f) / 2.0f;
+            dropPosition.x += sprite.bounds.topLeft.x + (sprite.bounds.width - 30.0f) / 2.0f;
+            dropPosition.y += sprite.bounds.topLeft.y + (sprite.bounds.height - 30.0f) / 2.0f;
 
             // Disable the entity without deleting it.
             manager.template RemoveComponent<SpriteComponent>(id);
@@ -124,7 +124,7 @@ private:
 
         SpriteComponent sprite;
         sprite.textureID = mPickupSpriteID;
-        sprite.bounds = {{0.0f, 0.0f}, 24.0f, 24.0f};
+        sprite.bounds = {{0.0f, 0.0f}, 30.0f, 30.0f};
         sprite.worldSpace = true;
         sprite.animated = false;
         sprite.layer = 11;

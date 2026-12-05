@@ -3,6 +3,8 @@
 #include <unordered_map>
 #include <memory>
 #include <vector>
+#include <cstdlib>
+#include <ctime>
 
 #include "CameraSystem.h"
 #include "CollisionComponent.h"
@@ -61,11 +63,107 @@ std::string gResourcePath = "../assets/";
     ECSEngine::DestructibleComponent
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
 using Scene = ECSEngine::SceneView<COMPONENTS>;
+
 struct TileInfo {
     std::string texturePath;
     ECSEngine::Rect sourceRect;
     ECSEngine::Rect collisionRect;
 };
+
+// Select a random floor texture with weighted probabilities.
+std::string GetRandomFloorTexture() {
+    int roll = std::rand() % 100;
+
+    // 65%: plain floor.
+    if (roll < 65) {
+        return "environment/Tile_39.png";
+    }
+
+    // 25%: patterned floor.
+    if (roll < 90) {
+        std::vector<std::string> patterns = {
+            "environment/Tile_34.png",
+            "environment/Tile_35.png"
+        };
+
+        return patterns[std::rand() % patterns.size()];
+    }
+
+    // 10%: damaged floor.
+    std::vector<std::string> damaged = {
+        "environment/Tile_21.png",
+        "environment/Tile_22.png",
+        "environment/Tile_36.png",
+        "environment/Tile_46.png",
+        "environment/Tile_47.png"
+    };
+
+    return damaged[std::rand() % damaged.size()];
+}
+
+// Check whether a map symbol represents a wall.
+bool IsWall(char symbol) {
+    return symbol == '#' ||
+           symbol == 'T' ||
+           symbol == 'B' ||
+           symbol == 'L' ||
+           symbol == 'R' ||
+           symbol == '1' ||
+           symbol == '2' ||
+           symbol == '3' ||
+           symbol == '4';
+}
+
+// Randomize straight wall textures while preserving orientation.
+std::string GetRandomWallTexture(char symbol) {
+    std::vector<std::string> textures;
+
+    if (symbol == 'T') {
+        textures = {
+            "environment/Tile_04.png",
+            "environment/Tile_05.png",
+            "environment/Tile_06.png"
+        };
+    }
+    else if (symbol == 'B') {
+        textures = {
+            "environment/Tile_58.png",
+            "environment/Tile_59.png",
+            "environment/Tile_60.png"
+        };
+    }
+    else if (symbol == 'L') {
+        textures = {
+            "environment/Tile_19.png",
+            "environment/Tile_33.png",
+            "environment/Tile_44.png"
+        };
+    }
+    else if (symbol == 'R') {
+        textures = {
+            "environment/Tile_23.png",
+            "environment/Tile_37.png",
+            "environment/Tile_48.png"
+        };
+    }
+
+    if (textures.empty()) {
+        return "";
+    }
+
+    // Prefer the standard wall texture.
+    int roll = std::rand() % 100;
+
+    if (roll < 60) {
+        return textures[0];
+    }
+    else if (roll < 85) {
+        return textures[1];
+    }
+    else {
+        return textures[2];
+    }
+}
 
 // Create an enemy or a destructible supply box.
 void CreateDestructible(Scene& scene,
@@ -92,7 +190,14 @@ void CreateDestructible(Scene& scene,
     // Sprite
     ECSEngine::SpriteComponent sprite;
     sprite.textureID = spriteID;
-    sprite.bounds = {{0.0f, 0.0f}, width, height};
+
+    if (isEnemy) {
+        sprite.bounds = {{0.0f, 0.0f}, width, height};
+    }
+    else {
+        sprite.bounds = {{6.0f, 4.0f}, 52.0f, 56.0f};
+    }
+
     sprite.worldSpace = true;
     sprite.animated = false;
     sprite.layer = isEnemy ? 10 : 1;
@@ -269,7 +374,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 
             std::string entityName = "Floor";
 
-            if (symbol == '#') {
+            if (IsWall(symbol)) {
                 entityName = "Wall";
             }
             else if (symbol == 'G') {
@@ -289,13 +394,37 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             entityManager.AddComponent(id, location);
 
             ECSEngine::SpriteComponent sprite;
-            sprite.textureID = spriteManager.RegisterTexture(
-                path + tile.texturePath, tile.sourceRect
-            );
+
+            // Randomized floor textures.
+            if (symbol == 'F') {
+                sprite.textureID = spriteManager.RegisterTexture(
+                    path + GetRandomFloorTexture(),
+                    {{0.0f, 0.0f}, 16.0f, 16.0f}
+                );
+            }
+
+            // Randomized straight wall textures.
+            else if (symbol == 'T' || symbol == 'B' ||
+                    symbol == 'L' || symbol == 'R') {
+
+                sprite.textureID = spriteManager.RegisterTexture(
+                    path + GetRandomWallTexture(symbol),
+                    {{0.0f, 0.0f}, 16.0f, 16.0f}
+                );
+            }
+
+            // Fixed textures for corners and other tiles.
+            else {
+                sprite.textureID = spriteManager.RegisterTexture(
+                    path + tile.texturePath, tile.sourceRect
+                );
+            }
+
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
-            sprite.layer = (symbol == '#') ? 1 : 0;
+            sprite.layer = IsWall(symbol) ? 1 : 0;
             sprite.parallaxFactor = 1.0f;
+
             entityManager.AddComponent(id, sprite);
 
             // Goal tiles are non-solid.
@@ -311,8 +440,8 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
                 exit.lockedSpriteID = sprite.textureID;
 
                 exit.unlockedSpriteID = spriteManager.RegisterTexture(
-                    path + "spritesheet-tiles-default.png",
-                    {{640.0f, 768.0f}, 64.0f, 64.0f}
+                    path + "environment/ButtonsMap.png",
+                    {{90.0f, 18.0f}, 16.0f, 16.0f}
                 );
 
                 exit.collisionBox = tile.collisionRect;
@@ -363,7 +492,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 
             ECSEngine::SpriteComponent sprite;
             sprite.textureID = crateSpriteID;
-            sprite.bounds = {{0.0f, 0.0f}, tileWidth, tileHeight};
+            sprite.bounds = {{6.0f, 2.0f}, 52.0f, 60.0f};
             sprite.worldSpace = true;
             sprite.layer = 1;
             entityManager.AddComponent(id, sprite);
@@ -399,8 +528,8 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
     // Create destructible supply boxes.
     if (!supplyPositions.empty()) {
         ECSEngine::SpriteID supplySpriteID = spriteManager.RegisterTexture(
-            path + "spritesheet-tiles-default.png",
-            {{0.0f, 128.0f}, 64.0f, 64.0f}
+            path + "environment/lootBox.png",
+            {{0.0f, 0.0f}, 13.0f, 14.0f}
         );
 
         for (const auto& position : supplyPositions) {
@@ -413,6 +542,8 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 }
 
 int main(int argc, char* argv[]) {
+    std::srand(static_cast<unsigned int>(std::time(nullptr)));
+    
     if (argc >= 3 && argv[1] == std::string("-path")) {
         gResourcePath = argv[2];
     }
@@ -503,16 +634,16 @@ int main(int argc, char* argv[]) {
 
     entityManager.AddComponent(playerID, playerHealth);
 
-    // Register temporary bullet sprite
+    // Register bullet sprite.
     ECSEngine::SpriteID bulletSpriteID = spriteManager.RegisterTexture(
-        gResourcePath + "spritesheet-tiles-default.png",
-        {{640.0f, 320.0f}, 64.0f, 64.0f}
+        gResourcePath + "environment/bulletMap.png",
+        {{42.0f, 0.0f}, 4.0f, 12.0f}
     );
 
-    // Register temporary ammo pickup sprite.
+    // Register ammo pickup sprite.
     ECSEngine::SpriteID pickupSpriteID = spriteManager.RegisterTexture(
-        gResourcePath + "spritesheet-tiles-default.png",
-        {{640.0f, 320.0f}, 64.0f, 64.0f}
+        gResourcePath + "ui/bulletIcon.png",
+        {{0.0f, 0.0f}, 10.0f, 10.0f}
     );
 
     // Add gameplay systems

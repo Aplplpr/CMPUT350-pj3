@@ -19,6 +19,9 @@ public:
     bool worldSpace;  // If false, this sprite is drawn in screen space instead of world space
     int layer = 0;
     float parallaxFactor = 1.f;
+
+    // Clockwise rotation in 90-degree steps.
+    int rotation = 0;
     
     bool animated = false;
     bool topDownAnimation = false;

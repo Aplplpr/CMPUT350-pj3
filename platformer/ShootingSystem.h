@@ -121,10 +121,27 @@ private:
 
         SpriteComponent sprite;
         sprite.textureID = mBulletSpriteID;
-        sprite.bounds = {{0.0f, 0.0f}, 12.0f, 12.0f};
         sprite.worldSpace = true;
         sprite.animated = false;
         sprite.layer = 11;
+
+        // Rotate the bullet according to its shooting direction.
+        if (direction.y < 0.0f) {
+            sprite.rotation = 0;
+            sprite.bounds = {{2.0f, -6.0f}, 8.0f, 24.0f};
+        }
+        else if (direction.x > 0.0f) {
+            sprite.rotation = 90;
+            sprite.bounds = {{-6.0f, 2.0f}, 24.0f, 8.0f};
+        }
+        else if (direction.y > 0.0f) {
+            sprite.rotation = 180;
+            sprite.bounds = {{2.0f, -6.0f}, 8.0f, 24.0f};
+        }
+        else if (direction.x < 0.0f) {
+            sprite.rotation = 270;
+            sprite.bounds = {{-6.0f, 2.0f}, 24.0f, 8.0f};
+        }
 
         manager.AddComponent(bulletID, sprite);
 
