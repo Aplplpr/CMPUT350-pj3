@@ -12,6 +12,7 @@
 #include "GoalComponent.h"
 #include "ExitComponent.h"
 #include "InputComponent.h"
+#include "HealthComponent.h"
 
 namespace ECSEngine {
 
@@ -113,7 +114,7 @@ public:
             }
 
             // Report level completion only once per attempt.
-            if (exit.unlocked && playerInside && !exit.completed) {
+            if (exit.unlocked && playerInside && !exit.completed && PlayerAlive(manager)) {
                 exit.completed = true;
 
                 std::cout << "Level complete!\n";
@@ -125,6 +126,26 @@ public:
     }
 
 private:
+    bool PlayerAlive(EntityManager<Components...>& manager) {
+        auto& inputs =
+            manager.template GetComponentStorage<InputComponent>();
+
+        for (EntityID playerID : inputs.mOwners) {
+            if (!manager.template HasComponent<HealthComponent>(playerID)) {
+                continue;
+            }
+
+            const auto& health =
+                manager.template GetComponent<HealthComponent>(playerID);
+
+            if (!health.dead && health.health > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     bool SameTile(const Point2D& a, const Point2D& b) const {
         return std::fabs(a.x - b.x) < 0.01f &&
                std::fabs(a.y - b.y) < 0.01f;
@@ -147,6 +168,16 @@ private:
             manager.template GetComponentStorage<InputComponent>();
 
         for (EntityID playerID : inputs.mOwners) {
+            // Dead players cannot complete the level.
+            if (manager.template HasComponent<HealthComponent>(playerID)) {
+                const auto& health =
+                    manager.template GetComponent<HealthComponent>(playerID);
+
+                if (health.dead || health.health <= 0) {
+                    continue;
+                }
+            }
+
             if (!manager.template HasComponent<LocationComponent>(playerID)) {
                 continue;
             }

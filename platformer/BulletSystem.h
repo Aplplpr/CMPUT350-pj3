@@ -1,5 +1,7 @@
 #pragma once
 
+#include <iostream>
+
 #include "Scene.h"
 #include "SystemManager.h"
 #include "LocationComponent.h"
@@ -9,6 +11,9 @@
 #include "BulletComponent.h"
 #include "CrateComponent.h"
 #include "ExitComponent.h"
+#include "HealthComponent.h"
+#include "EnemyComponent.h"
+#include "SupplyComponent.h"
 
 namespace ECSEngine {
 
@@ -59,12 +64,26 @@ public:
             );
 
             if (hit) {
-                // Only crates can be pushed by bullets.
+                // Push movable crates.
                 if (manager.template HasComponent<CrateComponent>(hitID)) {
                     TryPushCrate(manager, hitID, bullet.direction);
                 }
 
-                // A bullet is consumed even if the crate cannot move.
+                // Damage enemies and destructible supply boxes.
+                else if (manager.template HasComponent<HealthComponent>(hitID)) {
+                    auto& health =
+                        manager.template GetComponent<HealthComponent>(hitID);
+
+                    if (!health.dead && health.health > 0) {
+                        health.health--;
+
+                        std::cout << "Target HP: "
+                                << health.health << "/"
+                                << health.maxHealth << "\n";
+                    }
+                }
+
+                // Destroy the bullet after its first hit.
                 manager.RemoveEntity(id);
                 continue;
             }
@@ -119,8 +138,16 @@ private:
 
             const auto& collision = colliders.mStorage[i];
 
-            // Ignore the player and non-terrain entities.
-            if (collision.kind != CollisionKind::Terrain) {
+            // Bullets can hit terrain, enemies and supply boxes.
+            bool isEnemy =
+                manager.template HasComponent<EnemyComponent>(targetID);
+
+            bool isSupply =
+                manager.template HasComponent<SupplyComponent>(targetID);
+
+            if (collision.kind != CollisionKind::Terrain &&
+                !isEnemy && !isSupply) {
+
                 continue;
             }
 

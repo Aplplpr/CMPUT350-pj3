@@ -6,6 +6,7 @@
 #include "LocationComponent.h"
 #include "Keyboard.h"
 #include "SystemManager.h"
+#include "HealthComponent.h"
 
 namespace ECSEngine {
 
@@ -30,6 +31,17 @@ public:
 
             const auto& input = inputs.mStorage[i];
             auto& movement = manager.template GetComponent<MovementComponent>(id);
+
+            // Disable movement when the player is dead.
+            if (manager.template HasComponent<HealthComponent>(id)) {
+                const auto& health =
+                    manager.template GetComponent<HealthComponent>(id);
+
+                if (health.dead || health.health <= 0) {
+                    movement.velocity = Point2D(0.0f, 0.0f);
+                    continue;
+                }
+            }
 
             float x = 0.f;
             float y = 0.f;

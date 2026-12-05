@@ -9,6 +9,7 @@
 #include "Keyboard.h"
 #include "ShootingComponent.h"
 #include "BulletComponent.h"
+#include "HealthComponent.h"
 
 namespace ECSEngine {
 
@@ -36,6 +37,16 @@ public:
             if (!manager.IsValidEntity(id)) continue;
             if (!manager.template HasComponent<InputComponent>(id)) continue;
             if (!manager.template HasComponent<LocationComponent>(id)) continue;
+
+            // Dead players cannot shoot.
+            if (manager.template HasComponent<HealthComponent>(id)) {
+                const auto& health =
+                    manager.template GetComponent<HealthComponent>(id);
+
+                if (health.dead || health.health <= 0) {
+                    continue;
+                }
+            }
 
             auto& shooting = shooters.mStorage[i];
 
@@ -113,6 +124,7 @@ private:
         sprite.bounds = {{0.0f, 0.0f}, 12.0f, 12.0f};
         sprite.worldSpace = true;
         sprite.animated = false;
+        sprite.layer = 11;
 
         manager.AddComponent(bulletID, sprite);
 

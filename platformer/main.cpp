@@ -35,6 +35,15 @@
 #include "ExitComponent.h"
 #include "GoalSystem.h"
 #include "LevelResetSystem.h"
+#include "HealthComponent.h"
+#include "EnemyComponent.h"
+#include "SupplyComponent.h"
+#include "PickupComponent.h"
+#include "DestructibleComponent.h"
+#include "EnemySystem.h"
+#include "ContactDamageSystem.h"
+#include "HealthSystem.h"
+#include "PickupSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -46,7 +55,10 @@ std::string gResourcePath = "../assets/";
     ECSEngine::ScoreComponent, ECSEngine::RespawnComponent, \
     ECSEngine::ShootingComponent, ECSEngine::BulletComponent, \
     ECSEngine::CrateComponent, \
-    ECSEngine::GoalComponent, ECSEngine::ExitComponent
+    ECSEngine::GoalComponent, ECSEngine::ExitComponent, \
+    ECSEngine::HealthComponent, ECSEngine::EnemyComponent, \
+    ECSEngine::SupplyComponent, ECSEngine::PickupComponent, \
+    ECSEngine::DestructibleComponent
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
 using Scene = ECSEngine::SceneView<COMPONENTS>;
 struct TileInfo {
@@ -54,6 +66,86 @@ struct TileInfo {
     ECSEngine::Rect sourceRect;
     ECSEngine::Rect collisionRect;
 };
+
+// Create an enemy or a destructible supply box.
+void CreateDestructible(Scene& scene,
+                        const ECSEngine::Point2D& position,
+                        ECSEngine::SpriteID spriteID,
+                        float width, float height,
+                        bool isEnemy) {
+
+    auto& entityManager = scene.GetEntityManager();
+
+    ECSEngine::EntityID id = entityManager.CreateEntity(
+        isEnemy ? "Enemy" : "Supply"
+    );
+
+    // Initial position
+    ECSEngine::LocationComponent location;
+    location.loc = position;
+    entityManager.AddComponent(id, location);
+
+    ECSEngine::RespawnComponent respawn;
+    respawn.loc = position;
+    entityManager.AddComponent(id, respawn);
+
+    // Sprite
+    ECSEngine::SpriteComponent sprite;
+    sprite.textureID = spriteID;
+    sprite.bounds = {{0.0f, 0.0f}, width, height};
+    sprite.worldSpace = true;
+    sprite.animated = false;
+    sprite.layer = isEnemy ? 10 : 1;
+
+    entityManager.AddComponent(id, sprite);
+
+    // Collision
+    ECSEngine::CollisionComponent collision;
+
+    if (isEnemy) {
+        collision.kind = ECSEngine::CollisionKind::Other;
+        collision.staticEntity = false;
+        collision.collisionBox = {
+            {8.0f, 8.0f}, width - 16.0f, height - 16.0f
+        };
+    }
+    else {
+        collision.kind = ECSEngine::CollisionKind::Terrain;
+        collision.staticEntity = true;
+        collision.collisionBox = {
+            {0.0f, 0.0f}, width, height
+        };
+    }
+
+    entityManager.AddComponent(id, collision);
+
+    // Health
+    ECSEngine::HealthComponent health;
+    health.maxHealth = isEnemy ? 2 : 1;
+    health.health = health.maxHealth;
+
+    entityManager.AddComponent(id, health);
+
+    // Save components for level reset.
+    ECSEngine::DestructibleComponent destructible;
+    destructible.originalSprite = sprite;
+    destructible.originalCollision = collision;
+
+    entityManager.AddComponent(id, destructible);
+
+    if (isEnemy) {
+        ECSEngine::MovementComponent movement;
+        movement.velocity = ECSEngine::Point2D(0.0f, 0.0f);
+        entityManager.AddComponent(id, movement);
+
+        ECSEngine::EnemyComponent enemy;
+        entityManager.AddComponent(id, enemy);
+    }
+    else {
+        ECSEngine::SupplyComponent supply;
+        entityManager.AddComponent(id, supply);
+    }
+}
 
 void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::Rect& mapBounds)  {    
     std::ifstream mapFile(path + file);
@@ -132,6 +224,9 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
     auto& spriteManager = scene.GetSpriteManager();
     std::vector<ECSEngine::Point2D> cratePositions;
 
+    std::vector<ECSEngine::Point2D> enemyPositions;
+    std::vector<ECSEngine::Point2D> supplyPositions;
+
     // Read and create each tile
     for (int row = 0; row < gridHeight; row++) {
         std::string line;
@@ -145,13 +240,22 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 
             if (symbol == '.') continue;
 
-            // Create the floor first and save the crate position.
-            if (symbol == 'C') {
-                cratePositions.push_back(ECSEngine::Point2D(
-                    originX + col * tileWidth,
-                    originY + row * tileHeight
-                ));
+            // Save entity positions and create floor tiles underneath them.
+            ECSEngine::Point2D tilePosition(
+                originX + col * tileWidth,
+                originY + row * tileHeight
+            );
 
+            if (symbol == 'C') {
+                cratePositions.push_back(tilePosition);
+                symbol = 'F';
+            }
+            else if (symbol == 'N') {
+                enemyPositions.push_back(tilePosition);
+                symbol = 'F';
+            }
+            else if (symbol == 'S') {
+                supplyPositions.push_back(tilePosition);
                 symbol = 'F';
             }
 
@@ -190,8 +294,8 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             );
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
-            sprite.layer = layer;
-            sprite.parallaxFactor = parallaxFactor;
+            sprite.layer = (symbol == '#') ? 1 : 0;
+            sprite.parallaxFactor = 1.0f;
             entityManager.AddComponent(id, sprite);
 
             // Goal tiles are non-solid.
@@ -261,6 +365,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             sprite.textureID = crateSpriteID;
             sprite.bounds = {{0.0f, 0.0f}, tileWidth, tileHeight};
             sprite.worldSpace = true;
+            sprite.layer = 1;
             entityManager.AddComponent(id, sprite);
 
             ECSEngine::CollisionComponent collision;
@@ -273,6 +378,36 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             crate.tileWidth = tileWidth;
             crate.tileHeight = tileHeight;
             entityManager.AddComponent(id, crate);
+        }
+    }
+
+    // Create enemies after loading all map tiles.
+    if (!enemyPositions.empty()) {
+        ECSEngine::SpriteID enemySpriteID = spriteManager.RegisterTexture(
+            path + "spritesheet-enemies-default.png",
+            {{0.0f, 64.0f}, 64.0f, 64.0f}
+        );
+
+        for (const auto& position : enemyPositions) {
+            CreateDestructible(
+                scene, position, enemySpriteID,
+                tileWidth, tileHeight, true
+            );
+        }
+    }
+
+    // Create destructible supply boxes.
+    if (!supplyPositions.empty()) {
+        ECSEngine::SpriteID supplySpriteID = spriteManager.RegisterTexture(
+            path + "spritesheet-tiles-default.png",
+            {{0.0f, 128.0f}, 64.0f, 64.0f}
+        );
+
+        for (const auto& position : supplyPositions) {
+            CreateDestructible(
+                scene, position, supplySpriteID,
+                tileWidth, tileHeight, false
+            );
         }
     }
 }
@@ -349,7 +484,7 @@ int main(int argc, char* argv[]) {
     playerSprite.bounds = {{0.0f, 0.0f}, 64.0f, 64.0f};
     playerSprite.worldSpace = true;
     playerSprite.animated = true;
-
+    playerSprite.topDownAnimation = true;
     playerSprite.layer = 10;
     entityManager.AddComponent(playerID, playerSprite);
 
@@ -361,8 +496,21 @@ int main(int argc, char* argv[]) {
     ECSEngine::ShootingComponent playerShooting;
     entityManager.AddComponent(playerID, playerShooting);
 
+    // Initialize player health.
+    ECSEngine::HealthComponent playerHealth;
+    playerHealth.maxHealth = 3;
+    playerHealth.health = playerHealth.maxHealth;
+
+    entityManager.AddComponent(playerID, playerHealth);
+
     // Register temporary bullet sprite
     ECSEngine::SpriteID bulletSpriteID = spriteManager.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png",
+        {{640.0f, 320.0f}, 64.0f, 64.0f}
+    );
+
+    // Register temporary ammo pickup sprite.
+    ECSEngine::SpriteID pickupSpriteID = spriteManager.RegisterTexture(
         gResourcePath + "spritesheet-tiles-default.png",
         {{640.0f, 320.0f}, 64.0f, 64.0f}
     );
@@ -371,12 +519,19 @@ int main(int argc, char* argv[]) {
     auto& sm = scene->GetSystemManager();
 
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
+
     sm.AddSystem(std::make_unique<ECSEngine::TopDownInputSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::EnemySystem<COMPONENTS>>());
+
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::ContactDamageSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
 
     sm.AddSystem(std::make_unique<ECSEngine::ShootingSystem<COMPONENTS>>(bulletSpriteID));
     sm.AddSystem(std::make_unique<ECSEngine::BulletSystem<COMPONENTS>>(mapBounds));
+
+    sm.AddSystem(std::make_unique<ECSEngine::HealthSystem<COMPONENTS>>(pickupSpriteID));
+    sm.AddSystem(std::make_unique<ECSEngine::PickupSystem<COMPONENTS>>());
 
     sm.AddSystem(std::make_unique<ECSEngine::LevelResetSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::GoalSystem<COMPONENTS>>());

@@ -10,6 +10,9 @@
 #include "ShootingComponent.h"
 #include "BulletComponent.h"
 #include "ExitComponent.h"
+#include "HealthComponent.h"
+#include "PickupComponent.h"
+#include "DestructibleComponent.h"
 
 namespace ECSEngine {
 
@@ -53,6 +56,14 @@ public:
             manager.RemoveEntity(bullets.mOwners.back());
         }
 
+        // Remove all remaining ammo pickups.
+        auto& pickups =
+            manager.template GetComponentStorage<PickupComponent>();
+
+        while (!pickups.mOwners.empty()) {
+            manager.RemoveEntity(pickups.mOwners.back());
+        }
+
         // Restore the initial positions of the player and crates.
         auto& respawns =
             manager.template GetComponentStorage<RespawnComponent>();
@@ -93,6 +104,37 @@ public:
                 collision.hasPreviousCollisionBox = false;
             }
         }
+
+        // Restore the health of all permanent entities.
+        auto& healthComponents =
+            manager.template GetComponentStorage<HealthComponent>();
+
+        for (auto& health : healthComponents.mStorage) {
+            health.health = health.maxHealth;
+            health.dead = false;
+            health.invincibleFrames = 0;
+        }
+
+        // Restore destroyed enemies and supply boxes.
+        auto& destructibles =
+            manager.template GetComponentStorage<DestructibleComponent>();
+
+        for (size_t i = 0; i < destructibles.mStorage.size(); i++) {
+            EntityID id = destructibles.mOwners[i];
+
+            const auto& destructible = destructibles.mStorage[i];
+
+            manager.AddComponent(id, destructible.originalSprite);
+
+            CollisionComponent collision =
+                destructible.originalCollision;
+
+            collision.hasPreviousCollisionBox = false;
+
+            manager.AddComponent(id, collision);
+        }
+
+        std::cout << "Player health restored!\n";
 
         // Restore ammo and shooting cooldown.
         auto& shooters =
