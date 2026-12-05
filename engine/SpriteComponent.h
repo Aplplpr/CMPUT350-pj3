@@ -17,8 +17,11 @@ public:
     SpriteID textureID;
     Rect bounds;
     bool worldSpace;  // If false, this sprite is drawn in screen space instead of world space
+    int layer = 0;
+    float parallaxFactor = 1.f;
     
     bool animated = false;
+    bool topDownAnimation = false;
     SpriteID idleSpriteID = 0;
     SpriteID walkSpriteID1 = 0;
     SpriteID walkSpriteID2 = 0;

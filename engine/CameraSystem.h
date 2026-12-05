@@ -87,6 +87,17 @@ public:
                         camera.position.x = targetX -
                             (hardRight - windowWidth / 2.0f) * camera.worldUnitsPerPixel;
                     }
+
+                    if (follower.followY) {
+                        float targetY = location.loc.y;
+
+                        if (entityManager.template HasComponent<CollisionComponent>(targetID)) {
+                            auto& collision = entityManager.template GetComponent<CollisionComponent>(targetID);
+                            targetY += collision.collisionBox.topLeft.y + collision.collisionBox.height / 2.0f;
+                        }
+
+                        camera.position.y += (targetY - camera.position.y) * speed;
+                    }
                 }
             }
 

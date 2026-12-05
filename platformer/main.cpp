@@ -58,6 +58,7 @@ struct TileInfo {
 void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECSEngine::Rect& mapBounds)  {    
     std::ifstream mapFile(path + file);
 
+
     if (!mapFile.is_open()) {
         std::cerr << "Failed to open map: " << path + file << "\n";
         return;
@@ -189,6 +190,8 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             );
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
+            sprite.layer = layer;
+            sprite.parallaxFactor = parallaxFactor;
             entityManager.AddComponent(id, sprite);
 
             // Goal tiles are non-solid.
@@ -288,6 +291,7 @@ int main(int argc, char* argv[]) {
     // Load sounds
 
     // Load maps
+
     // Load the collision test room.
     ECSEngine::Rect mapBounds{};
     LoadMap(*scene, gResourcePath, "test.map", mapBounds);
@@ -346,6 +350,7 @@ int main(int argc, char* argv[]) {
     playerSprite.worldSpace = true;
     playerSprite.animated = true;
 
+    playerSprite.layer = 10;
     entityManager.AddComponent(playerID, playerSprite);
 
 

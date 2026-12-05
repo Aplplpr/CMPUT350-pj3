@@ -4,6 +4,8 @@
 #include <bitset>
 #include <unordered_map>
 #include <cmath>
+#include <algorithm>
+#include <vector>
 
 #include "CameraComponent.h"
 #include "EntityManager.h"
@@ -34,8 +36,26 @@ public:
         auto& windowManager = scene->GetWindowManager();
 
         auto& sprites = entityManager.template GetComponentStorage<SpriteComponent>();
-                sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+
+        std::vector<size_t> drawOrder;
+        drawOrder.reserve(sprites.mStorage.size());
+
         for (size_t i = 0; i < sprites.mStorage.size(); i++) {
+            drawOrder.push_back(i);
+        }
+
+        std::stable_sort(drawOrder.begin(), drawOrder.end(), [&sprites](size_t a, size_t b) {
+            const auto& first = sprites.mStorage[a];
+            const auto& second = sprites.mStorage[b];
+
+            if (first.worldSpace != second.worldSpace) {
+                return first.worldSpace;
+            }
+
+            return first.layer < second.layer;
+        });
+                sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+        for (size_t i : drawOrder) {
             EntityID id = sprites.mOwners[i];
 
             if (!entityManager.IsValidEntity(id)) continue;
@@ -43,22 +63,26 @@ public:
             auto& component = sprites.mStorage[i];
 
             // Update optional sprite animation
-            if (component.animated &&
-                entityManager.template HasComponent<MovementComponent>(id) &&
-                entityManager.template HasComponent<CollisionComponent>(id)) {
+            if (component.animated && entityManager.template HasComponent<MovementComponent>(id)) {
+                auto& movement = entityManager.template GetComponent<MovementComponent>(id);
+                bool airborne = false;
 
-                auto& movement =
-                    entityManager.template GetComponent<MovementComponent>(id);
-                auto& collision =
-                    entityManager.template GetComponent<CollisionComponent>(id);
+                if (!component.topDownAnimation && entityManager.template HasComponent<CollisionComponent>(id)) {
+                    auto& collision = entityManager.template GetComponent<CollisionComponent>(id);
+                    airborne = !collision.onGround;
+                }
 
-                if (!collision.onGround) {
-                    // Jumping or falling
+                bool moving = std::abs(movement.velocity.x) > 10.f;
+
+                if (component.topDownAnimation) {
+                    moving = moving || std::abs(movement.velocity.y) > 10.f;
+                }
+
+                if (airborne) {
                     component.textureID = component.jumpSpriteID;
                     component.animationTimer = 0;
                 }
-                else if (std::abs(movement.velocity.x) > 10.0f) {
-                    // Walking
+                else if (moving) {
                     component.animationTimer++;
 
                     if ((component.animationTimer / 9) % 2 == 0) {
@@ -69,7 +93,6 @@ public:
                     }
                 }
                 else {
-                    // Idle
                     component.textureID = component.idleSpriteID;
                     component.animationTimer = 0;
                 }
@@ -85,6 +108,9 @@ public:
             }
 
             if (component.worldSpace) {
+                auto camera = windowManager.GetWorldCenter();
+                bounds.topLeft.x += camera.x * (1.f - component.parallaxFactor);
+                bounds.topLeft.y += camera.y * (1.f - component.parallaxFactor);
                 bounds = windowManager.WorldToWindow(bounds);
             }
 
