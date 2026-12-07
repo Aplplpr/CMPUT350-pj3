@@ -6,6 +6,7 @@
 #include <cmath>
 #include <algorithm>
 #include <vector>
+#include <SFML/System/Clock.hpp>
 
 #include "CameraComponent.h"
 #include "EntityManager.h"
@@ -34,6 +35,8 @@ public:
         auto& entityManager = scene->GetEntityManager();
         auto& spriteManager = scene->GetSpriteManager();
         auto& windowManager = scene->GetWindowManager();
+        auto& shaderManager = scene->GetShaderManager();
+        float time = mClock.getElapsedTime().asSeconds();
 
         auto& sprites = entityManager.template GetComponentStorage<SpriteComponent>();
 
@@ -55,6 +58,25 @@ public:
             return first.layer < second.layer;
         });
                 sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+        sf::Shader* currentShader = nullptr;
+
+        auto flushBatch = [&]() {
+            if (vertices.getVertexCount() == 0) {
+                return;
+            }
+
+            sf::RenderStates states;
+            states.texture = &spriteManager.GetTexture();
+            states.shader = currentShader;
+
+            if (currentShader) {
+                currentShader->setUniform("texture", sf::Shader::CurrentTexture);
+            }
+
+            windowManager.GetWindow()->draw(vertices, states);
+            vertices.clear();
+        };
+
         for (size_t i : drawOrder) {
             EntityID id = sprites.mOwners[i];
 
@@ -119,6 +141,28 @@ public:
 
             if (textureRect.size.x == 0 || textureRect.size.y == 0) continue;
 
+            std::string shaderName = component.shaderName;
+
+            if (component.flashFrames > 0) {
+                shaderName = "flash";
+                component.flashFrames--;
+            }
+
+            sf::Shader* shader = nullptr;
+
+            if (!shaderName.empty()) {
+                shader = shaderManager.GetShader(shaderName);
+            }
+
+            if (shader != currentShader) {
+                flushBatch();
+                currentShader = shader;
+            }
+
+            if (shaderName == "glow") {
+                shader->setUniform("time", time);
+            }
+
             float left = bounds.topLeft.x;
             float top = bounds.topLeft.y;
             float right = left + bounds.width;
@@ -134,7 +178,6 @@ public:
             sf::Vertex bottomLeft{{left, bottom}, sf::Color::White, {textureLeft, textureBottom}};
             sf::Vertex bottomRight{{right, bottom}, sf::Color::White, {textureRight, textureBottom}};
 
-            // Rotate texture coordinates clockwise.
             if (component.rotation == 90) {
                 topLeft.texCoords = {textureLeft, textureBottom};
                 topRight.texCoords = {textureLeft, textureTop};
@@ -163,14 +206,12 @@ public:
             vertices.append(bottomLeft);
         }
 
-        if (vertices.getVertexCount() > 0) {
-            sf::RenderStates states;
-            states.texture = &spriteManager.GetTexture();
-            windowManager.GetWindow()->draw(vertices, states);
-        }
+        flushBatch();
 
         return kContinue;
     }
+private:
+    sf::Clock mClock;
 };
 
 }  // namespace ECSEngine

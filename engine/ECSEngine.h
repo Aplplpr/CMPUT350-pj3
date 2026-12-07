@@ -18,6 +18,7 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Window.hpp>
 #include <memory>
+#include <bitset>
 #include "Scene.h"
 namespace ECSEngine {
 
@@ -29,6 +30,7 @@ public:
     virtual std::shared_ptr<SceneView<Components...>> GetScene() = 0;
     virtual std::shared_ptr<SceneView<Components...>> MakeScene() = 0;
     virtual void AddScene(std::shared_ptr<SceneView<Components...>> scene) = 0;
+    virtual void PopScene() = 0;
 };
 
 template <typename... Components>
@@ -62,6 +64,10 @@ public:
         }
     }
 
+    void PopScene() override {
+        mPopSceneRequested = true;
+    }
+
 private:
     bool ProcessEvents();
     void DebugDraw();
@@ -69,6 +75,8 @@ private:
     WindowManager mWindowManager;
     std::vector<std::shared_ptr<SceneView<Components...>>> mScenes;
     std::vector<std::shared_ptr<SceneView<Components...>>> mNewScenes;
+    bool mPopSceneRequested = false;
+    std::bitset<sf::Keyboard::ScancodeCount> mKeysDown;
     // For debugging - pause and step the engine
     bool running, step;
     int debug;
@@ -92,6 +100,11 @@ void ECSEngine<Components...>::Run() {
 
     while (window->isOpen()) {
         for (auto& scene : mNewScenes) {
+            auto& inputs = scene->GetEntityManager().template GetComponentStorage<InputComponent>().mStorage;
+            for (auto& input : inputs) {
+                input.keydown = mKeysDown;
+                input.lastKeydown = mKeysDown;
+            }
             mScenes.push_back(scene);
         }
         mNewScenes.clear();
@@ -108,9 +121,10 @@ void ECSEngine<Components...>::Run() {
             DebugDraw();
         }
         window->display();
-        if (result == kSceneDone) {
+        if (result == kSceneDone || mPopSceneRequested) {
             mScenes.pop_back();
         }
+        mPopSceneRequested = false;
     }
 }
 
@@ -118,14 +132,14 @@ template <typename... Components>
 bool ECSEngine<Components...>::ProcessEvents() {
     auto window = mWindowManager.GetWindow();
     auto scene = GetScene();
-    auto& entityManager = scene->GetEntityManager();
-    auto& inputs = entityManager.template GetComponentStorage<InputComponent>().mStorage;
-    // Save the previous frame's keyboard state
-    for (auto& input : inputs) {
-        input.lastKeydown = input.keydown;
+
+    for (const auto& current : mScenes) {
+        auto& inputs = current->GetEntityManager().template GetComponentStorage<InputComponent>().mStorage;
+        for (auto& input : inputs) {
+            input.lastKeydown = input.keydown;
+        }
     }
 
-    // Process all pending window events
     while (const auto event = window->pollEvent()) {
         if (event->is<sf::Event::Closed>()) {
             window->close();
@@ -134,15 +148,13 @@ bool ECSEngine<Components...>::ProcessEvents() {
 
         if (event->is<sf::Event::Resized>()) {
             mWindowManager.UpdateViewport();
+            scene->GetWindowManager().UpdateViewport();
         }
 
         if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
             int code = static_cast<int>(key->scancode);
-
             if (code >= 0 && code < static_cast<int>(sf::Keyboard::ScancodeCount)) {
-                for (auto& input : inputs) {
-                    input.keydown.set(code, true);
-                }
+                mKeysDown.set(code, true);
             }
         }
 
@@ -154,16 +166,19 @@ bool ECSEngine<Components...>::ProcessEvents() {
             }
 
             if (code >= 0 && code < static_cast<int>(sf::Keyboard::ScancodeCount)) {
-                for (auto& input : inputs) {
-                    input.keydown.set(code, false);
-                }
+                mKeysDown.set(code, false);
             }
         }
 
         if (event->is<sf::Event::FocusLost>()) {
-            for (auto& input : inputs) {
-                input.keydown.reset();
-            }
+            mKeysDown.reset();
+        }
+    }
+
+    for (const auto& current : mScenes) {
+        auto& inputs = current->GetEntityManager().template GetComponentStorage<InputComponent>().mStorage;
+        for (auto& input : inputs) {
+            input.keydown = mKeysDown;
         }
     }
 

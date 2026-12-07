@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <functional>
 
 namespace ECSEngine {
 
@@ -27,9 +28,11 @@ public:
 template <typename... Components>
 class SystemManager {
 public:
-    tSystemReturn Run(EngineView<Components...>* engine,SceneView<Components...>* scene) {
+    tSystemReturn Run(EngineView<Components...>* engine,SceneView<Components...>* scene, const std::function<void(const std::string&)>& afterSystem = {}) {
         for (auto& system : mSystems) {
-            if (system->Run(engine, scene) == kExit) {
+            tSystemReturn result = system->Run(engine, scene);
+            if (afterSystem) afterSystem(system->GetName());
+            if (result == kExit) {
                 std::cout << system->GetName() << " requested exit from system manager\n";
                 return kExit;
             }

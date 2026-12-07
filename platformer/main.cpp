@@ -422,6 +422,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
+            
             sprite.layer = IsWall(symbol) ? 1 : 0;
             sprite.parallaxFactor = 1.0f;
 
@@ -615,8 +616,10 @@ int main(int argc, char* argv[]) {
     playerSprite.bounds = {{0.0f, 0.0f}, 64.0f, 64.0f};
     playerSprite.worldSpace = true;
     playerSprite.animated = true;
+
     playerSprite.topDownAnimation = true;
     playerSprite.layer = 10;
+
     entityManager.AddComponent(playerID, playerSprite);
 
 

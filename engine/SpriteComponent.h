@@ -2,6 +2,7 @@
 
 #include <bitset>
 #include <unordered_map>
+#include <string>
 
 #include "MathUtil.h"
 #include "SpriteManager.h"
@@ -18,9 +19,10 @@ public:
     Rect bounds;
     bool worldSpace;  // If false, this sprite is drawn in screen space instead of world space
     int layer = 0;
+    std::string shaderName;
+    int flashFrames = 0;
     float parallaxFactor = 1.f;
-
-    // Clockwise rotation in 90-degree steps.
+    
     int rotation = 0;
     
     bool animated = false;

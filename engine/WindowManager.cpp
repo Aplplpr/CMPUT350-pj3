@@ -57,7 +57,7 @@ Rect WindowManager::WindowToWorld(const Rect& rect) const {
 }
 
 Point2D WindowManager::WindowToWorld(const Point2D& pt) const {
-    sf::Vector2u size = mWindow->getSize();
+    sf::Vector2u size = mLogicalSize;
 
     float x = (pt.x - size.x / 2.0f) * mWorldUnitsPerPixel + mWorldCenter.x;
     float y = (pt.y - size.y / 2.0f) * mWorldUnitsPerPixel + mWorldCenter.y;
@@ -74,7 +74,7 @@ Rect WindowManager::WorldToWindow(const Rect& rect) const {
 }
 
 Point2D WindowManager::WorldToWindow(const Point2D& pt) const {
-    sf::Vector2u size = mWindow->getSize();
+    sf::Vector2u size = mLogicalSize;
 
     float x = (pt.x - mWorldCenter.x) / mWorldUnitsPerPixel + size.x / 2.0f;
     float y = (pt.y - mWorldCenter.y) / mWorldUnitsPerPixel + size.y / 2.0f;
@@ -83,7 +83,7 @@ Point2D WindowManager::WorldToWindow(const Point2D& pt) const {
 }
 
 void WindowManager::SetCamera(const Point2D& worldPt, const Point2D& screenPt) {
-    sf::Vector2u size = mWindow->getSize();
+    sf::Vector2u size = mLogicalSize;
 
     mWorldCenter.x = worldPt.x - (screenPt.x - size.x / 2.0f) * mWorldUnitsPerPixel;
     mWorldCenter.y = worldPt.y - (screenPt.y - size.y / 2.0f) * mWorldUnitsPerPixel;
@@ -112,7 +112,7 @@ void WindowManager::SetWorldRect(const Rect& worldCameraRect) {
         return;
     }
 
-    sf::Vector2u size = mWindow->getSize();
+    sf::Vector2u size = mLogicalSize;
     if (size.x == 0 || size.y == 0) {
         return;
     }
@@ -132,12 +132,12 @@ void WindowManager::SetWorldRect(const Rect& worldCameraRect) {
 }
 
 float WindowManager::WorldToWindow(float x) const {
-    float windowCenterX = mWindow->getSize().x / 2.0f;
+    float windowCenterX = mLogicalSize.x / 2.0f;
     return (x - mWorldCenter.x) / mWorldUnitsPerPixel + windowCenterX;
 }
 
 float WindowManager::WindowToWorld(float x) const {
-    float windowCenterX = mWindow->getSize().x / 2.0f;
+    float windowCenterX = mLogicalSize.x / 2.0f;
     return (x - windowCenterX) * mWorldUnitsPerPixel + mWorldCenter.x;
 }
 

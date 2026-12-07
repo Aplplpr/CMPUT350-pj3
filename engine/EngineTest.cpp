@@ -196,6 +196,12 @@ public:
     SoundManager& GetSoundManager() override {
         throw std::logic_error("SoundManager is not used by these tests");
     }
+    ShaderManager& GetShaderManager() override {
+        throw std::logic_error("ShaderManager is not used by these tests");
+    }
+    ParticleEmitter& GetParticleEmitter() override {
+        throw std::logic_error("ParticleEmitter is not used by these tests");
+    }
     SpriteManager& GetSpriteManager() override {
         throw std::logic_error("SpriteManager is not used by these tests");
     }
