@@ -48,6 +48,7 @@
 #include "PickupSystem.h"
 #include "LevelTransitionSystem.h"
 #include "LevelCameraSystem.h"
+#include "HUDSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -707,7 +708,6 @@ std::shared_ptr<Scene> CreateLevelScene(
     auto scene = engine.MakeScene();
 
     std::cout << "Loading Level " << levelIndex + 1 << "\n";
-    std::cout << level.hint << "\n";
 
     // Load the selected level.
     ECSEngine::Rect mapBounds{};
@@ -844,6 +844,16 @@ std::shared_ptr<Scene> CreateLevelScene(
 
     sm.AddSystem(std::make_unique<ECSEngine::LevelCameraSystem<COMPONENTS>>(playerID, cameraID, mapBounds));
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
+
+    // Draw screen-space HUD after gameplay sprites.
+    sm.AddSystem(
+        std::make_unique<ECSEngine::HUDSystem<COMPONENTS>>(
+            gResourcePath + "Merchant Copy.ttf",
+            levelIndex,
+            playerID,
+            pickupSpriteID
+        )
+    );
 
     return scene;
 }
