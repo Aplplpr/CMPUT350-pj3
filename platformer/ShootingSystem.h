@@ -89,6 +89,32 @@ public:
             shooting.ammo--;
             shooting.cooldown = shooting.cooldownFrames;
 
+            // Start the attack animation after a successful shot.
+            if (manager.template HasComponent<SpriteComponent>(id)) {
+                auto& sprite =
+                    manager.template GetComponent<SpriteComponent>(id);
+
+                if (sprite.directionalAnimation) {
+                    if (direction.x > 0.0f) {
+                        sprite.facing = FacingDirection::Right;
+                    }
+                    else if (direction.x < 0.0f) {
+                        sprite.facing = FacingDirection::Left;
+                    }
+                    else if (direction.y < 0.0f) {
+                        sprite.facing = FacingDirection::Up;
+                    }
+                    else {
+                        sprite.facing = FacingDirection::Down;
+                    }
+
+                    sprite.animationState = AnimationState::Attack;
+                    sprite.animationFrame = 0;
+                    sprite.frameTimer = 0;
+                    sprite.animationFinished = false;
+                }
+            }
+
             std::cout << "Ammo: " << shooting.ammo << "\n";
         }
 

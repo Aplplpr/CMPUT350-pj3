@@ -165,12 +165,101 @@ std::string GetRandomWallTexture(char symbol) {
     }
 }
 
+// Register animation frames for one facing direction.
+void RegisterDirectionAnimation(
+    ECSEngine::SpriteManager& spriteManager,
+    const std::string& texturePath,
+    ECSEngine::DirectionAnimation& animation,
+    int directionRow,
+    bool hasAttack) {
+
+    // Register one static standing frame.
+    animation.idle = spriteManager.RegisterTexture(
+        texturePath,
+        {{0.0f, directionRow * 32.0f}, 32.0f, 32.0f}
+    );
+
+    // Register six walking frames.
+    for (int i = 0; i < 6; i++) {
+        animation.walk.push_back(
+            spriteManager.RegisterTexture(
+                texturePath,
+                {{i * 32.0f, (directionRow + 6) * 32.0f},
+                 32.0f, 32.0f}
+            )
+        );
+    }
+
+    // Register eight death frames.
+    for (int i = 0; i < 8; i++) {
+        animation.death.push_back(
+            spriteManager.RegisterTexture(
+                texturePath,
+                {{i * 32.0f, (directionRow + 9) * 32.0f},
+                 32.0f, 32.0f}
+            )
+        );
+    }
+
+    // Only the player needs attack animation.
+    if (hasAttack) {
+        for (int i = 0; i < 4; i++) {
+            animation.attack.push_back(
+                spriteManager.RegisterTexture(
+                    texturePath,
+                    {{i * 32.0f, (directionRow + 12) * 32.0f},
+                     32.0f, 32.0f}
+                )
+            );
+        }
+    }
+}
+
+// Initialize directional animation for a character.
+void RegisterCharacterAnimation(
+    ECSEngine::SpriteManager& spriteManager,
+    ECSEngine::SpriteComponent& sprite,
+    const std::string& texturePath,
+    bool hasAttack) {
+
+    RegisterDirectionAnimation(
+        spriteManager, texturePath,
+        sprite.downAnimation, 0, hasAttack
+    );
+
+    RegisterDirectionAnimation(
+        spriteManager, texturePath,
+        sprite.upAnimation, 1, hasAttack
+    );
+
+    RegisterDirectionAnimation(
+        spriteManager, texturePath,
+        sprite.sideAnimation, 2, hasAttack
+    );
+
+    sprite.directionalAnimation = true;
+
+    // Disable the legacy animation system.
+    sprite.animated = false;
+
+    sprite.facing = ECSEngine::FacingDirection::Down;
+    sprite.animationState = ECSEngine::AnimationState::Idle;
+
+    sprite.animationFrame = 0;
+    sprite.frameTimer = 0;
+    sprite.animationFinished = false;
+    sprite.flipX = false;
+
+    sprite.textureID = sprite.downAnimation.idle;
+}
+
 // Create an enemy or a destructible supply box.
 void CreateDestructible(Scene& scene,
                         const ECSEngine::Point2D& position,
                         ECSEngine::SpriteID spriteID,
                         float width, float height,
-                        bool isEnemy) {
+                        bool isEnemy,
+                        const std::string& path) {
 
     auto& entityManager = scene.GetEntityManager();
 
@@ -190,17 +279,31 @@ void CreateDestructible(Scene& scene,
     // Sprite
     ECSEngine::SpriteComponent sprite;
     sprite.textureID = spriteID;
+    sprite.worldSpace = true;
 
     if (isEnemy) {
-        sprite.bounds = {{0.0f, 0.0f}, width, height};
+        auto& spriteManager = scene.GetSpriteManager();
+
+        RegisterCharacterAnimation(
+            spriteManager,
+            sprite,
+            path + "enemy/enemyGoblin.png",
+            false
+        );
+
+        sprite.bounds = {
+            {-32.0f, -24.0f}, 128.0f, 128.0f
+        };
+
+        sprite.layer = 10;
+        sprite.walkFrameDuration = 6;
+        sprite.deathFrameDuration = 6;
     }
     else {
         sprite.bounds = {{6.0f, 4.0f}, 52.0f, 56.0f};
+        sprite.animated = false;
+        sprite.layer = 1;
     }
-
-    sprite.worldSpace = true;
-    sprite.animated = false;
-    sprite.layer = isEnemy ? 10 : 1;
 
     entityManager.AddComponent(id, sprite);
 
@@ -514,14 +617,14 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
     // Create enemies after loading all map tiles.
     if (!enemyPositions.empty()) {
         ECSEngine::SpriteID enemySpriteID = spriteManager.RegisterTexture(
-            path + "spritesheet-enemies-default.png",
-            {{0.0f, 64.0f}, 64.0f, 64.0f}
+            path + "enemy/enemyGoblin.png",
+            {{0.0f, 0.0f}, 32.0f, 32.0f}
         );
 
         for (const auto& position : enemyPositions) {
             CreateDestructible(
                 scene, position, enemySpriteID,
-                tileWidth, tileHeight, true
+                tileWidth, tileHeight, true, path
             );
         }
     }
@@ -536,7 +639,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
         for (const auto& position : supplyPositions) {
             CreateDestructible(
                 scene, position, supplySpriteID,
-                tileWidth, tileHeight, false
+                tileWidth, tileHeight, false, path
             );
         }
     }
@@ -588,37 +691,26 @@ int main(int argc, char* argv[]) {
     playerCollision.collisionBox = {{8.0f, 8.0f}, 48.0f, 48.0f};
     entityManager.AddComponent(playerID, playerCollision);
 
-    // Player Sprites
+    // Player sprites and directional animations.
     ECSEngine::SpriteComponent playerSprite;
 
-    std::string characterSheet =
-        gResourcePath + "spritesheet-characters-default.png";
-
-    // Register animation sprites
-    playerSprite.idleSpriteID = spriteManager.RegisterTexture(
-        characterSheet, {{0.0f, 0.0f}, 128.0f, 128.0f}
+    RegisterCharacterAnimation(
+        spriteManager,
+        playerSprite,
+        gResourcePath + "player/player.png",
+        true
     );
 
-    playerSprite.walkSpriteID1 = spriteManager.RegisterTexture(
-        characterSheet, {{0.0f, 128.0f}, 128.0f, 128.0f}
-    );
+    playerSprite.bounds = {
+        {-32.0f, -20.0f}, 128.0f, 128.0f
+    };
 
-    playerSprite.walkSpriteID2 = spriteManager.RegisterTexture(
-        characterSheet, {{0.0f, 384.0f}, 128.0f, 128.0f}
-    );
-
-    playerSprite.jumpSpriteID = spriteManager.RegisterTexture(
-        characterSheet, {{0.0f, 256.0f}, 128.0f, 128.0f}
-    );
-
-    // Initialize player sprite
-    playerSprite.textureID = playerSprite.idleSpriteID;
-    playerSprite.bounds = {{0.0f, 0.0f}, 64.0f, 64.0f};
     playerSprite.worldSpace = true;
-    playerSprite.animated = true;
-
-    playerSprite.topDownAnimation = true;
     playerSprite.layer = 10;
+
+    playerSprite.walkFrameDuration = 6;
+    playerSprite.attackFrameDuration = 3;
+    playerSprite.deathFrameDuration = 6;
 
     entityManager.AddComponent(playerID, playerSprite);
 

@@ -21,6 +21,7 @@
 #include <SFML/Graphics/Vertex.hpp>
 #include <SFML/Graphics/VertexArray.hpp>
 #include <SFML/Graphics/RenderStates.hpp>
+#include <SFML/Graphics/Shader.hpp>
 namespace ECSEngine {
 
 template <typename... Components>
@@ -57,7 +58,8 @@ public:
 
             return first.layer < second.layer;
         });
-                sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+
+        sf::VertexArray vertices(sf::PrimitiveType::Triangles);
         sf::Shader* currentShader = nullptr;
 
         auto flushBatch = [&]() {
@@ -84,8 +86,15 @@ public:
 
             auto& component = sprites.mStorage[i];
 
-            // Update optional sprite animation
-            if (component.animated && entityManager.template HasComponent<MovementComponent>(id)) {
+            // Update directional top-down animation.
+            if (component.directionalAnimation &&
+                entityManager.template HasComponent<MovementComponent>(id)) {
+                const auto& movement = entityManager.template GetComponent<MovementComponent>(id);
+                UpdateDirectionalAnimation(component, movement.velocity);
+            }
+            // Preserve the original animation system.
+            else if (component.animated &&
+                     entityManager.template HasComponent<MovementComponent>(id)) {
                 auto& movement = entityManager.template GetComponent<MovementComponent>(id);
                 bool airborne = false;
 
@@ -159,7 +168,7 @@ public:
                 currentShader = shader;
             }
 
-            if (shaderName == "glow") {
+            if (shader && shaderName == "glow") {
                 shader->setUniform("time", time);
             }
 
@@ -197,6 +206,12 @@ public:
                 bottomRight.texCoords = {textureLeft, textureBottom};
             }
 
+            // Flip horizontally after applying texture rotation.
+            if (component.flipX) {
+                std::swap(topLeft.texCoords, topRight.texCoords);
+                std::swap(bottomLeft.texCoords, bottomRight.texCoords);
+            }
+
             vertices.append(topLeft);
             vertices.append(topRight);
             vertices.append(bottomLeft);
@@ -212,6 +227,138 @@ public:
     }
 private:
     sf::Clock mClock;
+
+    void UpdateFacing(SpriteComponent& sprite,
+                      const Point2D& direction) {
+
+        if (std::abs(direction.x) > std::abs(direction.y)) {
+            if (direction.x > 0.0f) {
+                sprite.facing = FacingDirection::Right;
+            }
+            else {
+                sprite.facing = FacingDirection::Left;
+            }
+        }
+        else {
+            if (direction.y > 0.0f) {
+                sprite.facing = FacingDirection::Down;
+            }
+            else if (direction.y < 0.0f) {
+                sprite.facing = FacingDirection::Up;
+            }
+        }
+    }
+
+    DirectionAnimation& GetDirectionAnimation(SpriteComponent& sprite) {
+        if (sprite.facing == FacingDirection::Up) {
+            return sprite.upAnimation;
+        }
+
+        if (sprite.facing == FacingDirection::Down) {
+            return sprite.downAnimation;
+        }
+
+        return sprite.sideAnimation;
+    }
+
+    void SetAnimationState(SpriteComponent& sprite,
+                           AnimationState state) {
+
+        if (sprite.animationState == state) {
+            return;
+        }
+
+        sprite.animationState = state;
+        sprite.animationFrame = 0;
+        sprite.frameTimer = 0;
+        sprite.animationFinished = false;
+    }
+
+
+    void PlayAnimation(SpriteComponent& sprite, const std::vector<SpriteID>& frames, int frameDuration, bool loop) {
+        if (frames.empty()) {
+            sprite.animationFinished = true;
+            return;
+        }
+
+        // Keep the frame index valid when switching directions.
+        if (sprite.animationFrame < 0 ||
+            sprite.animationFrame >= static_cast<int>(frames.size())) {
+            sprite.animationFrame = 0;
+            sprite.frameTimer = 0;
+        }
+
+        // Display the current animation frame.
+        sprite.textureID = frames[sprite.animationFrame];
+
+        if (sprite.animationFinished) {
+            return;
+        }
+
+        sprite.frameTimer++;
+
+        if (sprite.frameTimer >= frameDuration) {
+            sprite.frameTimer = 0;
+
+            if (sprite.animationFrame + 1 < static_cast<int>(frames.size())) {
+                sprite.animationFrame++;
+            }
+            else if (loop) {
+                sprite.animationFrame = 0;
+            }
+            else {
+                sprite.animationFinished = true;
+            }
+        }
+    }
+
+    void UpdateDirectionalAnimation(SpriteComponent& sprite, const Point2D& velocity) {
+
+        bool moving = std::abs(velocity.x) > 10.0f ||
+                      std::abs(velocity.y) > 10.0f;
+
+        // Death has the highest priority.
+        if (sprite.animationState == AnimationState::Death) {
+            auto& animation = GetDirectionAnimation(sprite);
+
+            PlayAnimation(sprite, animation.death,
+                          sprite.deathFrameDuration, false);
+        }
+
+        // Attack overrides normal movement animation.
+        else if (sprite.animationState == AnimationState::Attack &&
+                 !sprite.animationFinished) {
+
+            auto& animation = GetDirectionAnimation(sprite);
+
+            PlayAnimation(sprite, animation.attack,
+                          sprite.attackFrameDuration, false);
+        }
+
+        // Normal movement and standing sprites.
+        else {
+            if (moving) {
+                UpdateFacing(sprite, velocity);
+
+                SetAnimationState(sprite, AnimationState::Walk);
+
+                auto& animation = GetDirectionAnimation(sprite);
+
+                PlayAnimation(sprite, animation.walk,
+                              sprite.walkFrameDuration, true);
+            }
+            else {
+                SetAnimationState(sprite, AnimationState::Idle);
+
+                auto& animation = GetDirectionAnimation(sprite);
+
+                sprite.textureID = animation.idle;
+            }
+        }
+
+        // Mirror the side-facing texture when facing left.
+        sprite.flipX = sprite.facing == FacingDirection::Right;
+    }
 };
 
 }  // namespace ECSEngine

@@ -13,6 +13,7 @@
 #include "HealthComponent.h"
 #include "PickupComponent.h"
 #include "DestructibleComponent.h"
+#include "SpriteComponent.h"
 
 namespace ECSEngine {
 
@@ -124,14 +125,25 @@ public:
 
             const auto& destructible = destructibles.mStorage[i];
 
-            manager.AddComponent(id, destructible.originalSprite);
+            if (manager.template HasComponent<SpriteComponent>(id)) {
+                manager.template GetComponent<SpriteComponent>(id) =
+                    destructible.originalSprite;
+            }
+            else {
+                manager.AddComponent(id, destructible.originalSprite);
+            }
 
             CollisionComponent collision =
                 destructible.originalCollision;
 
             collision.hasPreviousCollisionBox = false;
 
-            manager.AddComponent(id, collision);
+            if (manager.template HasComponent<CollisionComponent>(id)) {
+                manager.template GetComponent<CollisionComponent>(id) = collision;
+            }
+            else {
+                manager.AddComponent(id, collision);
+            }
         }
 
         std::cout << "Player health restored!\n";

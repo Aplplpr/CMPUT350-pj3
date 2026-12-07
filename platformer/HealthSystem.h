@@ -39,8 +39,22 @@ public:
 
             auto& health = healthComponents.mStorage[i];
 
-            // Process each death only once.
-            if (health.dead || health.health > 0) {
+            // Finish enemy death animations without processing death twice.
+            if (health.dead) {
+                if (manager.template HasComponent<EnemyComponent>(id) &&
+                    manager.template HasComponent<SpriteComponent>(id)) {
+                    const auto& sprite =
+                        manager.template GetComponent<SpriteComponent>(id);
+
+                    if (sprite.animationState == AnimationState::Death &&
+                        sprite.animationFinished) {
+                        manager.template RemoveComponent<SpriteComponent>(id);
+                    }
+                }
+                continue;
+            }
+
+            if (health.health > 0) {
                 continue;
             }
 
@@ -53,6 +67,22 @@ public:
                     manager.template GetComponent<MovementComponent>(id);
 
                 movement.velocity = Point2D(0.0f, 0.0f);
+            }
+
+            // Start death animation once, keeping the last facing direction.
+            bool playDeath = false;
+            if (manager.template HasComponent<SpriteComponent>(id)) {
+                auto& sprite =
+                    manager.template GetComponent<SpriteComponent>(id);
+
+                if (sprite.directionalAnimation) {
+                    sprite.animationState = AnimationState::Death;
+                    sprite.animationFrame = 0;
+                    sprite.frameTimer = 0;
+                    sprite.animationFinished = false;
+                    sprite.flashFrames = 0;
+                    playDeath = true;
+                }
             }
 
             // Handle player death.
@@ -89,16 +119,24 @@ public:
             Point2D dropPosition =
                 manager.template GetComponent<LocationComponent>(id).loc;
 
-            const auto& sprite =
-                manager.template GetComponent<SpriteComponent>(id);
+            // Center the pickup on the collider, not the padded sprite.
+            if (manager.template HasComponent<CollisionComponent>(id)) {
+                const auto& collision =
+                    manager.template GetComponent<CollisionComponent>(id);
 
-            // Center the pickup inside the destroyed entity.
-            dropPosition.x += sprite.bounds.topLeft.x + (sprite.bounds.width - 30.0f) / 2.0f;
-            dropPosition.y += sprite.bounds.topLeft.y + (sprite.bounds.height - 30.0f) / 2.0f;
+                const auto& box = collision.collisionBox;
+                dropPosition.x += box.topLeft.x + (box.width - 30.0f) / 2.0f;
+                dropPosition.y += box.topLeft.y + (box.height - 30.0f) / 2.0f;
 
-            // Disable the entity without deleting it.
-            manager.template RemoveComponent<SpriteComponent>(id);
-            manager.template RemoveComponent<CollisionComponent>(id);
+                manager.template RemoveComponent<CollisionComponent>(id);
+            }
+
+            // Keep animated enemies visible until their death animation ends.
+            // Supply boxes and non-animated enemies still disappear immediately.
+            if ((!playDeath || !manager.template HasComponent<EnemyComponent>(id)) &&
+                manager.template HasComponent<SpriteComponent>(id)) {
+                manager.template RemoveComponent<SpriteComponent>(id);
+            }
 
             if (ammoDrop > 0) {
                 SpawnPickup(scene, dropPosition, ammoDrop);
