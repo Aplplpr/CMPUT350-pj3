@@ -226,13 +226,15 @@ private:
             return false;
         }
 
-        // Exit tiles cannot be occupied by crates, even when unlocked.
+        // Final exit tiles cannot be occupied by crates, even when unlocked.
         auto& exits =
             manager.template GetComponentStorage<ExitComponent>();
 
         for (EntityID exitID : exits.mOwners) {
             const auto& exit =
                 manager.template GetComponent<ExitComponent>(exitID);
+
+            if (!exit.finalExit && exit.unlocked) continue;
 
             const auto& exitLocation =
                 manager.template GetComponent<LocationComponent>(exitID);

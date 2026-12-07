@@ -42,7 +42,7 @@ public:
         bool levelCompleted = false;
 
         for (const auto& exit : exits.mStorage) {
-            if (exit.completed) {
+            if (exit.finalExit && exit.completed) {
                 levelCompleted = true;
                 break;
             }

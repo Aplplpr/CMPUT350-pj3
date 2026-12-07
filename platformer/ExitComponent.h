@@ -8,6 +8,8 @@ namespace ECSEngine {
 struct ExitComponent {
     bool unlocked = false;
     bool completed = false;
+    bool finalExit = true;
+    int group = -1;
 
     SpriteID lockedSpriteID = 0;
     SpriteID unlockedSpriteID = 0;

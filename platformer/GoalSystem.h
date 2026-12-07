@@ -81,11 +81,30 @@ public:
 
             bool playerInside = PlayerInsideExit(manager, exitID);
 
-            if (exit.unlocked != allOccupied) {
-                exit.unlocked = allOccupied;
+            bool ready = allOccupied;
+
+            if (exit.group >= 0) {
+                int groupCount = 0;
+                int groupOccupied = 0;
+
+                for (const auto& goal : goals.mStorage) {
+                    if (goal.group == exit.group) {
+                        groupCount++;
+                        if (goal.occupied) groupOccupied++;
+                    }
+                }
+
+                ready = groupCount > 0 && groupCount == groupOccupied;
+            }
+
+            if (!exit.finalExit && exit.unlocked) ready = true;
+
+            if (exit.unlocked != ready) {
+                exit.unlocked = ready;
 
                 if (exit.unlocked) {
-                    std::cout << "Exit unlocked!\n";
+                    if (exit.finalExit) std::cout << "Exit unlocked!\n";
+                    else std::cout << "Door " << exit.group << " opened!\n";
                 }
                 else {
                     std::cout << "Exit locked!\n";
@@ -114,7 +133,7 @@ public:
             }
 
             // Report level completion only once per attempt.
-            if (exit.unlocked && playerInside && !exit.completed && PlayerAlive(manager)) {
+            if (exit.finalExit && exit.unlocked && playerInside && !exit.completed && PlayerAlive(manager)) {
                 exit.completed = true;
 
                 std::cout << "Level complete!\n";

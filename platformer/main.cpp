@@ -77,15 +77,16 @@ struct LevelInfo {
     std::string mapFile;
     ECSEngine::Point2D playerSpawn;
     int initialAmmo;
+    std::string hint;
 };
 
 // All playable levels in progression order.
 const std::vector<LevelInfo> levels = {
-    {"level01.map", {128.0f, 384.0f}, 8},
-    {"level02.map", {128.0f, 448.0f}, 14},
-    {"level03.map", {128.0f, 448.0f}, 8},
-    {"level04.map", {128.0f, 512.0f}, 16},
-    {"level05.map", {128.0f, 640.0f}, 14}
+    {"level01.map", {128.0f, 384.0f}, 8, "Move around the wall to change shooting direction. Supplies give extra ammo."},
+    {"level02.map", {128.0f, 576.0f}, 24, "Fill the deepest storage target first. Keep the shared entrance clear."},
+    {"level03.map", {128.0f, 448.0f}, 28, "Break the supply box blocking the tunnel, clear the enemy, then transport both crates."},
+    {"level04.map", {128.0f, 640.0f}, 30, "Red targets open permanent doors. Take back the opening crate for the green targets."},
+    {"level05.map", {128.0f, 640.0f}, 62, "Red opens the first door; purple opens the return route. Recover both crates for green targets."}
 };
 
 // Select a random floor texture with weighted probabilities.
@@ -463,6 +464,23 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
 
         for (int col = 0; col < gridWidth; col++) {
             char symbol = line[col];
+            int goalGroup = 0;
+            int exitGroup = -1;
+            bool finalExit = true;
+
+            if (symbol >= 'a' && symbol <= 'c') {
+                goalGroup = symbol - 'a' + 1;
+                symbol = 'G';
+            }
+            else if (symbol == 'd' || symbol == 'h') {
+                exitGroup = symbol == 'd' ? 1 : 2;
+                finalExit = false;
+                symbol = 'E';
+            }
+            else if (symbol == 'X') {
+                exitGroup = 3;
+                symbol = 'E';
+            }
 
             if (symbol == '.') continue;
 
@@ -502,7 +520,7 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
                 entityName = "Goal";
             }
             else if (symbol == 'E') {
-                entityName = "Exit";
+                entityName = finalExit ? "Exit" : "Door";
             }
 
             ECSEngine::EntityID id = entityManager.CreateEntity(entityName);
@@ -522,6 +540,12 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
                     path + GetRandomFloorTexture(),
                     {{0.0f, 0.0f}, 16.0f, 16.0f}
                 );
+            }
+
+            else if (symbol == 'G' && goalGroup > 0) {
+                ECSEngine::Rect source = tile.sourceRect;
+                source.topLeft.x = goalGroup == 1 ? 18.0f : goalGroup == 2 ? 36.0f : 72.0f;
+                sprite.textureID = spriteManager.RegisterTexture(path + tile.texturePath, source);
             }
 
             // Randomized straight wall textures.
@@ -552,12 +576,15 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
             // Goal tiles are non-solid.
             if (symbol == 'G') {
                 ECSEngine::GoalComponent goal;
+                goal.group = goalGroup;
                 entityManager.AddComponent(id, goal);
             }
 
             // Exits start locked.
             if (symbol == 'E') {
                 ECSEngine::ExitComponent exit;
+                exit.finalExit = finalExit;
+                exit.group = exitGroup;
 
                 exit.lockedSpriteID = sprite.textureID;
 
@@ -680,6 +707,7 @@ std::shared_ptr<Scene> CreateLevelScene(
     auto scene = engine.MakeScene();
 
     std::cout << "Loading Level " << levelIndex + 1 << "\n";
+    std::cout << level.hint << "\n";
 
     // Load the selected level.
     ECSEngine::Rect mapBounds{};
@@ -769,7 +797,7 @@ std::shared_ptr<Scene> CreateLevelScene(
     );
 
     camera.worldUnitsPerPixel = 1.0f;
-    camera.speed = 1.0f;
+    camera.speed = 0.12f;
 
     entityManager.AddComponent(cameraID, camera);
 
@@ -814,6 +842,7 @@ std::shared_ptr<Scene> CreateLevelScene(
         )
     );
 
+    sm.AddSystem(std::make_unique<ECSEngine::LevelCameraSystem<COMPONENTS>>(playerID, cameraID, mapBounds));
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
     return scene;

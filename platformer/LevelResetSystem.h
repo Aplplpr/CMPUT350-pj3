@@ -161,8 +161,20 @@ public:
         auto& exits =
             manager.template GetComponentStorage<ExitComponent>();
 
-        for (auto& exit : exits.mStorage) {
+        for (size_t i = 0; i < exits.mStorage.size(); i++) {
+            EntityID id = exits.mOwners[i];
+            auto& exit = exits.mStorage[i];
             exit.completed = false;
+            exit.unlocked = false;
+            manager.template GetComponent<SpriteComponent>(id).textureID = exit.lockedSpriteID;
+
+            if (!manager.template HasComponent<CollisionComponent>(id)) {
+                CollisionComponent collision;
+                collision.kind = CollisionKind::Terrain;
+                collision.staticEntity = true;
+                collision.collisionBox = exit.collisionBox;
+                manager.AddComponent(id, collision);
+            }
         }
 
         std::cout << "Level restarted!\n";

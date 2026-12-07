@@ -61,15 +61,25 @@ public:
         float viewHeight = windowSize.y * scale;
 
         // Calculate the camera center independently on each axis.
-        camera.position.x = CalculateCameraAxis(
+        Point2D desired;
+        desired.x = CalculateCameraAxis(
             target.x, mMapBounds.topLeft.x,
             mMapBounds.width, viewWidth
         );
 
-        camera.position.y = CalculateCameraAxis(
+        desired.y = CalculateCameraAxis(
             target.y, mMapBounds.topLeft.y,
             mMapBounds.height, viewHeight
         );
+
+        if (!mStarted) {
+            camera.position = desired;
+            mStarted = true;
+        }
+        else {
+            camera.position.x += (desired.x - camera.position.x) * camera.speed;
+            camera.position.y += (desired.y - camera.position.y) * camera.speed;
+        }
 
         windowManager.SetWorldScale(scale);
         windowManager.SetWorldCenter(camera.position);
@@ -81,6 +91,7 @@ private:
     EntityID mPlayerID;
     EntityID mCameraID;
     Rect mMapBounds;
+    bool mStarted = false;
 
     float CalculateCameraAxis(float target, float mapStart,
                               float mapSize, float viewSize) {
