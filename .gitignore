@@ -76,3 +76,6 @@ xcuserdata/
 cmake-build-*/
 .DS_Store
 build/
+
+# Game level resources
+!assets/*.map

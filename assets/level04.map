@@ -1,0 +1,28 @@
+dictionary 2
+F environment/Tile_39.png 0 0 16 16 0 0 0 0
+# environment/Tile_09.png 0 0 16 16 0 0 64 64
+T environment/Tile_04.png 0 0 16 16 0 0 64 64
+B environment/Tile_58.png 0 0 16 16 0 0 64 64
+L environment/Tile_19.png 0 0 16 16 0 0 64 64
+R environment/Tile_23.png 0 0 16 16 0 0 64 64
+1 environment/Tile_03.png 0 0 16 16 0 0 64 64
+2 environment/Tile_07.png 0 0 16 16 0 0 64 64
+3 environment/Tile_57.png 0 0 16 16 0 0 64 64
+4 environment/Tile_61.png 0 0 16 16 0 0 64 64
+C environment/box.png 0 0 13 15 0 0 64 64
+G environment/ButtonsMap.png 90 0 16 16 0 0 0 0
+E environment/exitClose.png 0 0 17 17 0 0 64 64
+map
+origin 0 0
+tile 64 64
+size 15 10
+1TTTTTTTTTTTTT2
+LFFFFFFFFFFFFER
+LFFFGFGFGFFFFFR
+LFF#FFFFF#FFFFR
+LFFFFFFFFFFFFFR
+LFFFCFCFCFFFFFR
+LFF#FFFFF#FFFFR
+LFFFFFFFFFFFFFR
+LFFFFFFFFFFFFFR
+3BBBBBBBBBBBBB4

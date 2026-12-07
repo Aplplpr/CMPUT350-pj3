@@ -46,6 +46,8 @@
 #include "ContactDamageSystem.h"
 #include "HealthSystem.h"
 #include "PickupSystem.h"
+#include "LevelTransitionSystem.h"
+#include "LevelCameraSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -68,6 +70,22 @@ struct TileInfo {
     std::string texturePath;
     ECSEngine::Rect sourceRect;
     ECSEngine::Rect collisionRect;
+};
+
+// Configuration for each level.
+struct LevelInfo {
+    std::string mapFile;
+    ECSEngine::Point2D playerSpawn;
+    int initialAmmo;
+};
+
+// All playable levels in progression order.
+const std::vector<LevelInfo> levels = {
+    {"level01.map", {128.0f, 384.0f}, 8},
+    {"level02.map", {128.0f, 448.0f}, 14},
+    {"level03.map", {128.0f, 448.0f}, 8},
+    {"level04.map", {128.0f, 512.0f}, 16},
+    {"level05.map", {128.0f, 640.0f}, 14}
 };
 
 // Select a random floor texture with weighted probabilities.
@@ -645,35 +663,42 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
     }
 }
 
-int main(int argc, char* argv[]) {
-    std::srand(static_cast<unsigned int>(std::time(nullptr)));
-    
-    if (argc >= 3 && argv[1] == std::string("-path")) {
-        gResourcePath = argv[2];
+// Create a gameplay scene using the selected level configuration.
+std::shared_ptr<Scene> CreateLevelScene(
+    ECSEngine::EngineView<COMPONENTS>& engine,
+    int levelIndex) {
+
+    // Validate the level index.
+    if (levelIndex < 0 ||
+        levelIndex >= static_cast<int>(levels.size())) {
+        std::cerr << "Invalid level index: " << levelIndex << "\n";
+        return nullptr;
     }
-    std::cout << "Usage: " << argv[0] << " [-path resource_path]\n";
-    std::cout << "Using resource path: " << gResourcePath << "\n";
 
-    // Engine test code
-    Engine engine(1024, 768, "Test Engine");
+    const LevelInfo& level = levels[levelIndex];
+
     auto scene = engine.MakeScene();
-    engine.AddScene(scene);
-    // Load sounds
 
-    // Load maps
+    std::cout << "Loading Level " << levelIndex + 1 << "\n";
 
-    // Load the collision test room.
+    // Load the selected level.
     ECSEngine::Rect mapBounds{};
-    LoadMap(*scene, gResourcePath, "test.map", mapBounds);
+    LoadMap(*scene, gResourcePath, level.mapFile, mapBounds);
 
-    // Place player
+    // Check whether the map was loaded.
+    if (mapBounds.width <= 0.0f || mapBounds.height <= 0.0f) {
+        std::cerr << "Failed to load level: " << level.mapFile << "\n";
+        return nullptr;
+    }
+
+    // Place player.
     auto& entityManager = scene->GetEntityManager();
     auto& spriteManager = scene->GetSpriteManager();
 
     ECSEngine::EntityID playerID = entityManager.CreateEntity("Player");
 
     ECSEngine::LocationComponent playerLocation;
-    playerLocation.loc = ECSEngine::Point2D(480.0f, 352.0f);
+    playerLocation.loc = level.playerSpawn;
     entityManager.AddComponent(playerID, playerLocation);
 
     // Save the initial player position.
@@ -681,10 +706,12 @@ int main(int argc, char* argv[]) {
     playerRespawn.loc = playerLocation.loc;
     entityManager.AddComponent(playerID, playerRespawn);
 
+    // Player movement.
     ECSEngine::MovementComponent playerMovement;
     playerMovement.velocity = ECSEngine::Point2D(0.0f, 0.0f);
     entityManager.AddComponent(playerID, playerMovement);
 
+    // Player collision.
     ECSEngine::CollisionComponent playerCollision;
     playerCollision.kind = ECSEngine::CollisionKind::Player;
     playerCollision.staticEntity = false;
@@ -714,20 +741,37 @@ int main(int argc, char* argv[]) {
 
     entityManager.AddComponent(playerID, playerSprite);
 
-
+    // Player input.
     ECSEngine::InputComponent playerInput(playerID);
     entityManager.AddComponent(playerID, playerInput);
 
-    // Initialize player shooting and ammo
+    // Initialize player shooting and level-specific ammo.
     ECSEngine::ShootingComponent playerShooting;
+    playerShooting.initialAmmo = level.initialAmmo;
+    playerShooting.ammo = level.initialAmmo;
     entityManager.AddComponent(playerID, playerShooting);
 
     // Initialize player health.
     ECSEngine::HealthComponent playerHealth;
     playerHealth.maxHealth = 3;
     playerHealth.health = playerHealth.maxHealth;
-
     entityManager.AddComponent(playerID, playerHealth);
+
+    // Create a level camera.
+    ECSEngine::EntityID cameraID =
+        entityManager.CreateEntity("LevelCamera");
+
+    ECSEngine::CameraComponent camera{};
+
+    camera.position = ECSEngine::Point2D(
+        mapBounds.topLeft.x + mapBounds.width / 2.0f,
+        mapBounds.topLeft.y + mapBounds.height / 2.0f
+    );
+
+    camera.worldUnitsPerPixel = 1.0f;
+    camera.speed = 1.0f;
+
+    entityManager.AddComponent(cameraID, camera);
 
     // Register bullet sprite.
     ECSEngine::SpriteID bulletSpriteID = spriteManager.RegisterTexture(
@@ -741,7 +785,7 @@ int main(int argc, char* argv[]) {
         {{0.0f, 0.0f}, 10.0f, 10.0f}
     );
 
-    // Add gameplay systems
+    // Add gameplay systems.
     auto& sm = scene->GetSystemManager();
 
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
@@ -762,8 +806,42 @@ int main(int argc, char* argv[]) {
     sm.AddSystem(std::make_unique<ECSEngine::LevelResetSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::GoalSystem<COMPONENTS>>());
 
+    sm.AddSystem(
+        std::make_unique<ECSEngine::LevelTransitionSystem<COMPONENTS>>(
+            levelIndex,
+            static_cast<int>(levels.size()),
+            CreateLevelScene
+        )
+    );
+
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
+    return scene;
+}
+
+int main(int argc, char* argv[]) {
+    std::srand(static_cast<unsigned int>(std::time(nullptr)));
+
+    if (argc >= 3 && argv[1] == std::string("-path")) {
+        gResourcePath = argv[2];
+    }
+
+    std::cout << "Usage: " << argv[0] << " [-path resource_path]\n";
+    std::cout << "Using resource path: " << gResourcePath << "\n";
+
+    // Initialize the engine.
+    Engine engine(1024, 768, "Test Engine");
+
+    // Create the first level.
+    auto scene = CreateLevelScene(engine, 0);
+
+    if (!scene) {
+        return 1;
+    }
+
+    engine.AddScene(scene);
+
     engine.Run();
+
     return 0;
 }

@@ -118,7 +118,6 @@ public:
                 exit.completed = true;
 
                 std::cout << "Level complete!\n";
-                std::cout << "Press R to restart.\n";
             }
         }
 
