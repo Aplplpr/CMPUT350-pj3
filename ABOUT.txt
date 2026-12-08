@@ -16,3 +16,26 @@ AI Usage:
 I used ChatGPT to analyze project requirements, plan implementation tasks, and revise portions of gameplay and UI code, and assist with debugging and documentation.
 One of the most valuable suggestions was using a shared MenuAction to communicate between gameplay and menu scenes. Instead of introducing menu-specific logic into the engine, each menu returns an action that the gameplay scene processes when it becomes active again. This approach helped me better understand scene management and how different systems can communicate while remaining relatively independent.
 Another valuable suggestion was applying a resource budget to level design. By considering the ammunition required to move crates, defeat enemies, and destroy supply boxes, I was able to adjust enemy placement and initial ammunition more systematically. 
+
+-LIam:
+My work focused on the engine architecture, rendering, and visual effects. 
+I adapted the previous ECS engine into a scene-based structure, updated system interfaces, and handled scene switching and keyboard state synchronization.
+
+I implemented the shared texture atlas and vertex-based sprite batching while preserving drawing order. 
+I also worked on camera following, map boundary limits, three parallax layers, and animation support for top-down movement.
+
+For visual feedback, I implemented shader management, damage flashes, pulsing targets, and particle effects triggered by gameplay changes. 
+I also added grouped targets and permanent doors for crate-reuse puzzles, and integrated sound effects and movement-based footsteps.
+
+During integration, I checked resource lifetimes, component indexing, coordinate conversion, level resetting, and repeated event triggers through compilation and runtime checks.
+
+AI Usage:
+I have using ChatGPT to help me analyzing the Task questions, like help me removing useless and meaningless informations, and building bone structure of the programmer. This is very useful, cause too many irrelative informations would affects how we understand the questions, but ai can help us identifying the most important things. And we only need to think how to implement queries
+
+Source Citation:
+texture:https://craftpix.net/freebies/free-top-down-roguelike-game-kit-pixel-art/
+font:https://www.1001fonts.com/merchant-copy-font.html
+sound:  - Kenney. *Digital Audio* [Sound effects]. https://kenney.nl/assets/digital-audio
+        - Kenney. *Impact Sounds* [Sound effects]. https://kenney.nl/assets/impact-sounds
+        - Kenney. *Music Jingles* [Sound effects]. https://kenney.nl/assets/music-jingles
+        - Kenney. *RPG Audio* [Sound effects]. https://kenney.nl/assets/rpg-audio
