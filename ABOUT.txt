@@ -1,0 +1,18 @@
+-Siqi:
+
+Implementation:
+
+I was primarily responsible for gameplay development, level management, character animation, and user interface implementation. My contributions included developing the top-down player controls, directional shooting, projectile-based crate movement, enemy behavior, contact damage, health management, and ammunition pickups. I also worked on integrating the gameplay systems with the scene-based engine, including map loading, level progression, level resetting, and camera following.
+For rendering and UI, I integrated character sprites and directional animations, including idle, walking, attacking, and death states. I implemented the HUD to display player health, ammunition, level progress, and mechanism door status. I also developed the main menu, pause menu, game over menu, and victory menu using the existing scene management architecture.
+I implemented a complete menu flow that allows players to pause, resume, restart the current level, return to the main menu, and replay the game after victory. I also worked on improving the difficulty of all five levels by adjusting enemy placement, ammunition availability, crate positions, and map layouts. These changes were intended to make combat and resource management meaningful parts of the puzzle-solving experience rather than separate gameplay mechanics.
+
+Design Decisions and Debugging:
+
+Gameplay behaviors were separated into individual ECS systems to keep movement, shooting, damage, resource collection, and puzzle progression independent and easier to maintain. The HUD reads information directly from existing gameplay components instead of maintaining separate copies of player statistics. Common UI drawing functions were also grouped into a reusable UIRenderer to maintain consistent styling across different menus.
+During development, I resolved issues related to sprite animation, scene transitions, level resetting, UI integration, and compilation. I also worked on improving the visual presentation and balancing the relationship between combat difficulty and puzzle-solving requirements.
+
+AI Usage:
+
+I used ChatGPT to analyze project requirements, plan implementation tasks, and revise portions of gameplay and UI code, and assist with debugging and documentation.
+One of the most valuable suggestions was using a shared MenuAction to communicate between gameplay and menu scenes. Instead of introducing menu-specific logic into the engine, each menu returns an action that the gameplay scene processes when it becomes active again. This approach helped me better understand scene management and how different systems can communicate while remaining relatively independent.
+Another valuable suggestion was applying a resource budget to level design. By considering the ammunition required to move crates, defeat enemies, and destroy supply boxes, I was able to adjust enemy placement and initial ammunition more systematically. 
