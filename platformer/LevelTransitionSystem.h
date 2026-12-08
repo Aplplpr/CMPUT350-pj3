@@ -70,7 +70,6 @@ public:
 
             std::cout << "All levels completed!\n";
             std::cout << "Congratulations!\n";
-            std::cout << "Press R to restart the final level.\n";
 
             return kContinue;
         }

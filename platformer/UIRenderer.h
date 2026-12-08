@@ -70,7 +70,8 @@ public:
     void DrawIcon(sf::RenderWindow& window,
                 const sf::Sprite& source,
                 float x, float y,
-                float width, float height) {
+                float width, float height,
+                sf::Color color = sf::Color::White) {
 
         sf::Sprite icon = source;
 
@@ -85,7 +86,7 @@ public:
             height / rect.size.y
         });
 
-        icon.setColor(sf::Color::White);
+        icon.setColor(color);
 
         window.draw(icon);
     }
@@ -140,6 +141,41 @@ public:
         text.setFillColor(color);
 
         window.draw(text);
+    }
+
+    // Draw a selectable menu button.
+    void DrawButton(sf::RenderWindow& window,
+                    const std::string& text,
+                    float centerX, float centerY,
+                    bool selected) {
+
+        float buttonWidth = 320.0f;
+        float buttonHeight = 64.0f;
+
+        float x = centerX - buttonWidth / 2.0f;
+        float y = centerY - buttonHeight / 2.0f;
+
+        DrawBorderedPanel(window, x, y, buttonWidth, buttonHeight);
+
+        if (selected) {
+            DrawPanel(
+                window,
+                x + 4.0f, y + 4.0f,
+                buttonWidth - 8.0f,
+                buttonHeight - 8.0f,
+                sf::Color(65, 74, 94)
+            );
+        }
+
+        sf::Color textColor = selected
+            ? sf::Color::White
+            : sf::Color(190, 200, 220);
+
+        DrawCenteredText(
+            window, text,
+            centerX, centerY,
+            32, textColor
+        );
     }
 
 private:

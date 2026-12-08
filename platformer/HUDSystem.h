@@ -6,6 +6,7 @@
 #include "ShootingComponent.h"
 #include "GoalComponent.h"
 #include "ExitComponent.h"
+#include "HealthComponent.h"
 
 namespace ECSEngine {
 
@@ -13,11 +14,13 @@ template <typename... Components>
 class HUDSystem : public System<Components...> {
 public:
     HUDSystem(const std::string& fontPath, int levelIndex,
-            EntityID playerID, SpriteID ammoSpriteID)
+            EntityID playerID, SpriteID ammoSpriteID,
+            SpriteID heartSpriteID)
         : mUI(fontPath),
         mLevelIndex(levelIndex),
         mPlayerID(playerID),
-        mAmmoSpriteID(ammoSpriteID) {}
+        mAmmoSpriteID(ammoSpriteID),
+        mHeartSpriteID(heartSpriteID) {}
 
     const std::string& GetName() const override {
         static const std::string name("HUDSystem");
@@ -35,47 +38,94 @@ public:
         float width = static_cast<float>(windowSize.x);
         float height = static_cast<float>(windowSize.y);
 
-        // Read the player's current ammo.
         auto& entityManager = scene->GetEntityManager();
         auto& spriteManager = scene->GetSpriteManager();
 
-        if (entityManager.IsValidEntity(mPlayerID) &&
-            entityManager.template HasComponent<ShootingComponent>(mPlayerID)) {
+        // Draw the player status panel.
+        if (entityManager.IsValidEntity(mPlayerID)) {
 
-            const auto& shooting =
-                entityManager.template GetComponent<ShootingComponent>(mPlayerID);
+            float playerPanelX = 16.0f;
+            float playerPanelY = 16.0f;
+            float playerPanelWidth = 184.0f;
+            float playerPanelHeight = 116.0f;
 
-            int ammo = shooting.ammo;
-
-            // Draw ammo panel.
-            mUI.DrawBorderedPanel(*window, 16.0f, 16.0f, 160.0f, 64.0f);
-
-            // Draw ammo icon.
-            mUI.DrawIcon(
+            mUI.DrawBorderedPanel(
                 *window,
-                spriteManager.GetSprite(mAmmoSpriteID),
-                28.0f, 28.0f,
-                40.0f, 40.0f
+                playerPanelX, playerPanelY,
+                playerPanelWidth, playerPanelHeight
             );
 
-            // Format the ammo number.
-            std::string ammoText = std::to_string(ammo);
+            // Draw player health.
+            if (entityManager.template HasComponent<HealthComponent>(mPlayerID)) {
 
-            if (ammo < 10 && ammo >= 0) {
-                ammoText = "0" + ammoText;
+                const auto& health =
+                    entityManager.template GetComponent<HealthComponent>(mPlayerID);
+
+                for (int i = 0; i < health.maxHealth; i++) {
+
+                    sf::Color heartColor = sf::Color::White;
+
+                    // Darken hearts representing lost health.
+                    if (i >= health.health) {
+                        heartColor = sf::Color(75, 75, 75);
+                    }
+
+                    mUI.DrawIcon(
+                        *window,
+                        spriteManager.GetSprite(mHeartSpriteID),
+                        playerPanelX + 12.0f + i * 52.0f,
+                        playerPanelY + 8.0f,
+                        40.0f, 40.0f,
+                        heartColor
+                    );
+                }
             }
 
-            // Use red text when out of ammo.
-            sf::Color ammoColor = sf::Color::White;
-
-            if (ammo == 0) {
-                ammoColor = sf::Color(240, 100, 100);
-            }
-
-            mUI.DrawText(
-                *window, "x " + ammoText,
-                80.0f, 28.0f, 36, ammoColor
+            // Draw separator between health and ammo.
+            mUI.DrawPanel(
+                *window,
+                playerPanelX + 12.0f,
+                playerPanelY + 54.0f,
+                playerPanelWidth - 24.0f,
+                2.0f,
+                sf::Color(80, 85, 100)
             );
+
+            // Draw player ammo.
+            if (entityManager.template HasComponent<ShootingComponent>(mPlayerID)) {
+
+                const auto& shooting =
+                    entityManager.template GetComponent<ShootingComponent>(mPlayerID);
+
+                int ammo = shooting.ammo;
+
+                mUI.DrawIcon(
+                    *window,
+                    spriteManager.GetSprite(mAmmoSpriteID),
+                    playerPanelX + 12.0f,
+                    playerPanelY + 64.0f,
+                    40.0f, 40.0f
+                );
+
+                std::string ammoText = std::to_string(ammo);
+
+                if (ammo < 10 && ammo >= 0) {
+                    ammoText = "0" + ammoText;
+                }
+
+                sf::Color ammoColor = sf::Color::White;
+
+                if (ammo == 0) {
+                    ammoColor = sf::Color(240, 100, 100);
+                }
+
+                mUI.DrawText(
+                    *window, "x " + ammoText,
+                    playerPanelX + 64.0f,
+                    playerPanelY + 64.0f,
+                    36, ammoColor
+                );
+            }
         }
 
         // Count the final goal progress.
@@ -235,7 +285,7 @@ public:
 
         mUI.DrawCenteredText(
             *window,
-            "WASD: Move   |   Arrows: Shoot   |   R: Restart",
+            "WASD: Move   |   Arrows: Shoot   |   R: Restart   |   ESC: Pause",
             width / 2.0f,
             controlsY + controlsHeight / 2.0f,
             24,
@@ -251,6 +301,7 @@ private:
 
     EntityID mPlayerID;
     SpriteID mAmmoSpriteID;
+    SpriteID mHeartSpriteID;
 
     // Count only the goals required by the final exit.
     void CountFinalGoals(EntityManager<Components...>& manager,

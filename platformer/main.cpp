@@ -49,6 +49,12 @@
 #include "LevelTransitionSystem.h"
 #include "LevelCameraSystem.h"
 #include "HUDSystem.h"
+#include "MainMenuSystem.h"
+#include "MenuAction.h"
+#include "PauseSystem.h"
+#include "PauseMenuSystem.h"
+#include "GameOverMenuSystem.h"
+#include "VictoryMenuSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -691,6 +697,74 @@ void LoadMap(Scene& scene, const std::string& path, const std::string& file, ECS
     }
 }
 
+// Forward declaration for the pause scene factory.
+std::shared_ptr<Scene> CreatePauseScene(
+    ECSEngine::EngineView<COMPONENTS>& engine,
+    std::shared_ptr<ECSEngine::MenuAction> action
+);
+
+// Create the Game Over menu scene.
+std::shared_ptr<Scene> CreateGameOverScene(
+    ECSEngine::EngineView<COMPONENTS>& engine,
+    int levelIndex,
+    std::shared_ptr<ECSEngine::MenuAction> action) {
+
+    auto scene = engine.MakeScene();
+
+    auto& entityManager = scene->GetEntityManager();
+
+    // Create a menu input entity.
+    ECSEngine::EntityID inputID =
+        entityManager.CreateEntity("GameOverMenuInput");
+
+    ECSEngine::InputComponent menuInput(inputID);
+    entityManager.AddComponent(inputID, menuInput);
+
+    // Register Game Over menu system.
+    auto& sm = scene->GetSystemManager();
+
+    sm.AddSystem(
+        std::make_unique<ECSEngine::GameOverMenuSystem<COMPONENTS>>(
+            gResourcePath + "Merchant Copy.ttf",
+            inputID,
+            levelIndex,
+            action
+        )
+    );
+
+    return scene;
+}
+
+// Create the victory menu scene.
+std::shared_ptr<Scene> CreateVictoryScene(
+    ECSEngine::EngineView<COMPONENTS>& engine,
+    std::shared_ptr<ECSEngine::MenuAction> action) {
+
+    auto scene = engine.MakeScene();
+
+    auto& entityManager = scene->GetEntityManager();
+
+    // Create a menu input entity.
+    ECSEngine::EntityID inputID =
+        entityManager.CreateEntity("VictoryMenuInput");
+
+    ECSEngine::InputComponent menuInput(inputID);
+    entityManager.AddComponent(inputID, menuInput);
+
+    // Register victory menu system.
+    auto& sm = scene->GetSystemManager();
+
+    sm.AddSystem(
+        std::make_unique<ECSEngine::VictoryMenuSystem<COMPONENTS>>(
+            gResourcePath + "Merchant Copy.ttf",
+            inputID,
+            action
+        )
+    );
+
+    return scene;
+}
+
 // Create a gameplay scene using the selected level configuration.
 std::shared_ptr<Scene> CreateLevelScene(
     ECSEngine::EngineView<COMPONENTS>& engine,
@@ -807,14 +881,33 @@ std::shared_ptr<Scene> CreateLevelScene(
         {{42.0f, 0.0f}, 4.0f, 12.0f}
     );
 
-    // Register ammo pickup sprite.
+    // Register ammo sprite.
     ECSEngine::SpriteID pickupSpriteID = spriteManager.RegisterTexture(
         gResourcePath + "ui/bulletIcon.png",
         {{0.0f, 0.0f}, 10.0f, 10.0f}
     );
 
+    // Register the heart icon for the HUD.
+    ECSEngine::SpriteID heartSpriteID = spriteManager.RegisterTexture(
+        gResourcePath + "ui/heartIcon.png",
+        {{0.0f, 0.0f}, 10.0f, 10.0f}
+    );
+
     // Add gameplay systems.
     auto& sm = scene->GetSystemManager();
+
+    // Handle pause requests before gameplay updates.
+    sm.AddSystem(
+        std::make_unique<ECSEngine::PauseSystem<COMPONENTS>>(
+            playerID,
+            levelIndex,
+            static_cast<int>(levels.size()),
+            CreateLevelScene,
+            CreatePauseScene,
+            CreateGameOverScene,
+            CreateVictoryScene
+        )
+    );
 
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
 
@@ -845,13 +938,72 @@ std::shared_ptr<Scene> CreateLevelScene(
     sm.AddSystem(std::make_unique<ECSEngine::LevelCameraSystem<COMPONENTS>>(playerID, cameraID, mapBounds));
     sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
-    // Draw screen-space HUD after gameplay sprites.
     sm.AddSystem(
         std::make_unique<ECSEngine::HUDSystem<COMPONENTS>>(
             gResourcePath + "Merchant Copy.ttf",
             levelIndex,
             playerID,
-            pickupSpriteID
+            pickupSpriteID,
+            heartSpriteID
+        )
+);
+
+    return scene;
+}
+
+// Create a pause menu scene.
+std::shared_ptr<Scene> CreatePauseScene(
+    ECSEngine::EngineView<COMPONENTS>& engine,
+    std::shared_ptr<ECSEngine::MenuAction> action) {
+
+    auto scene = engine.MakeScene();
+
+    auto& entityManager = scene->GetEntityManager();
+
+    // Create a menu input entity.
+    ECSEngine::EntityID inputID =
+        entityManager.CreateEntity("PauseMenuInput");
+
+    ECSEngine::InputComponent menuInput(inputID);
+    entityManager.AddComponent(inputID, menuInput);
+
+    // Register the pause menu system.
+    auto& sm = scene->GetSystemManager();
+
+    sm.AddSystem(
+        std::make_unique<ECSEngine::PauseMenuSystem<COMPONENTS>>(
+            gResourcePath + "Merchant Copy.ttf",
+            inputID,
+            action
+        )
+    );
+
+    return scene;
+}
+
+// Create the main menu scene.
+std::shared_ptr<Scene> CreateMainMenuScene(
+    ECSEngine::EngineView<COMPONENTS>& engine) {
+
+    auto scene = engine.MakeScene();
+
+    auto& entityManager = scene->GetEntityManager();
+
+    // Menu input entity.
+    ECSEngine::EntityID inputID =
+        entityManager.CreateEntity("MainMenuInput");
+
+    ECSEngine::InputComponent menuInput(inputID);
+    entityManager.AddComponent(inputID, menuInput);
+
+    // Register menu system.
+    auto& sm = scene->GetSystemManager();
+
+    sm.AddSystem(
+        std::make_unique<ECSEngine::MainMenuSystem<COMPONENTS>>(
+            gResourcePath + "Merchant Copy.ttf",
+            inputID,
+            CreateLevelScene
         )
     );
 
@@ -872,7 +1024,7 @@ int main(int argc, char* argv[]) {
     Engine engine(1024, 768, "Test Engine");
 
     // Create the first level.
-    auto scene = CreateLevelScene(engine, 0);
+    auto scene = CreateMainMenuScene(engine);
 
     if (!scene) {
         return 1;

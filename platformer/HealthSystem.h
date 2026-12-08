@@ -88,7 +88,6 @@ public:
             // Handle player death.
             if (manager.template HasComponent<InputComponent>(id)) {
                 std::cout << "Game Over!\n";
-                std::cout << "Press R to restart.\n";
                 continue;
             }
 
