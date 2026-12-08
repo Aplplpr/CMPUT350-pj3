@@ -120,13 +120,13 @@ private:
 
         // Game title.
         mUI.DrawCenteredText(
-            *window, "GAME TITLE",
+            *window, "Dungeon Puzzle",
             centerX, centerY - 190.0f,
             72
         );
 
         mUI.DrawCenteredText(
-            *window, "A SHOOTING PUZZLE GAME",
+            *window, "by Group 13",
             centerX, centerY - 115.0f,
             28, sf::Color(190, 200, 220)
         );

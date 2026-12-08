@@ -91,11 +91,11 @@ struct LevelInfo {
 
 // All playable levels in progression order.
 const std::vector<LevelInfo> levels = {
-    {"level01.map", {128.0f, 384.0f}, 8, "Move around the wall to change shooting direction. Supplies give extra ammo."},
-    {"level02.map", {128.0f, 576.0f}, 24, "Fill the deepest storage target first. Keep the shared entrance clear."},
-    {"level03.map", {128.0f, 448.0f}, 28, "Break the supply box blocking the tunnel, clear the enemy, then transport both crates."},
-    {"level04.map", {128.0f, 640.0f}, 30, "Red targets open permanent doors. Take back the opening crate for the green targets."},
-    {"level05.map", {128.0f, 640.0f}, 62, "Red opens the first door; purple opens the return route. Recover both crates for green targets."}
+    {"level01.map", {128.0f, 384.0f}, 4, ""},
+    {"level02.map", {128.0f, 576.0f}, 14, ""},
+    {"level03.map", {128.0f, 448.0f}, 22, ""},
+    {"level04.map", {128.0f, 640.0f}, 17, ""},
+    {"level05.map", {128.0f, 640.0f}, 28, ""}
 };
 
 // Select a random floor texture with weighted probabilities.
