@@ -46,6 +46,7 @@ public:
             const auto& goalLocation =
                 manager.template GetComponent<LocationComponent>(goalID);
 
+            bool wasOccupied = goal.occupied;
             goal.occupied = false;
 
             for (EntityID crateID : crates.mOwners) {
@@ -60,6 +61,7 @@ public:
 
             if (goal.occupied) {
                 occupiedCount++;
+                if (!wasOccupied) scene->GetSoundManager().GetSound("goal").play();
             }
         }
 
@@ -103,6 +105,7 @@ public:
                 exit.unlocked = ready;
 
                 if (exit.unlocked) {
+                    scene->GetSoundManager().GetSound(exit.finalExit ? "door_unlock" : "door_open").play();
                     if (exit.finalExit) std::cout << "Exit unlocked!\n";
                     else std::cout << "Door " << exit.group << " opened!\n";
                 }

@@ -72,6 +72,7 @@ public:
                     int ammoAmount = pickups.mStorage[i].ammoAmount;
 
                     shooting.ammo += ammoAmount;
+                    scene->GetSoundManager().GetSound("ammo_pickup").play();
 
                     std::cout << "Picked up "
                               << ammoAmount << " ammo!\n";

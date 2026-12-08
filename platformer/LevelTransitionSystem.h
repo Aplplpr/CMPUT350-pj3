@@ -67,6 +67,7 @@ public:
         // Handle the final level.
         if (nextLevel >= mLevelCount) {
             mGameWon = true;
+            scene->GetSoundManager().GetSound("win_jingle_alt").play();
 
             std::cout << "All levels completed!\n";
             std::cout << "Congratulations!\n";
@@ -85,6 +86,7 @@ public:
 
         std::cout << "Entering Level " << nextLevel + 1 << "\n";
 
+        nextScene->GetSoundManager().GetSound("win_short").play();
         engine->AddScene(nextScene);
 
         // End the current gameplay scene.

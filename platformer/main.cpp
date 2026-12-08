@@ -48,6 +48,7 @@
 #include "PickupSystem.h"
 #include "LevelTransitionSystem.h"
 #include "LevelCameraSystem.h"
+#include "FootstepSystem.h"
 
 std::string gResourcePath = "../assets/";
 #define COMPONENTS \
@@ -705,6 +706,19 @@ std::shared_ptr<Scene> CreateLevelScene(
     const LevelInfo& level = levels[levelIndex];
 
     auto scene = engine.MakeScene();
+    auto& soundManager = scene->GetSoundManager();
+    const std::pair<const char*, float> sounds[] = {
+        {"shoot", 25.f}, {"crate_push_alt", 40.f}, {"crate_break", 45.f},
+        {"hit", 45.f}, {"death", 50.f}, {"enemy_down", 45.f},
+        {"door_open", 40.f}, {"door_unlock", 40.f}, {"ammo_pickup", 40.f},
+        {"goal", 35.f}, {"empty", 25.f}, {"menu_confirm", 35.f},
+        {"win_short", 50.f}, {"win_jingle_alt", 55.f},
+        {"footstep_1", 12.f}, {"footstep_2", 12.f}
+    };
+    for (const auto& sound : sounds) {
+        soundManager.RegisterSound(gResourcePath + "audio/" + sound.first + ".ogg", sound.first);
+        soundManager.GetSound(sound.first).setVolume(sound.second);
+    }
 
     std::cout << "Loading Level " << levelIndex + 1 << "\n";
     std::cout << level.hint << "\n";
@@ -824,6 +838,7 @@ std::shared_ptr<Scene> CreateLevelScene(
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ContactDamageSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::FootstepSystem<COMPONENTS>>());
 
     sm.AddSystem(std::make_unique<ECSEngine::ShootingSystem<COMPONENTS>>(bulletSpriteID));
     sm.AddSystem(std::make_unique<ECSEngine::BulletSystem<COMPONENTS>>(mapBounds));
