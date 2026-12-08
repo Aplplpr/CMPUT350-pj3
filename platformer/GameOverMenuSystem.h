@@ -10,9 +10,16 @@
 
 namespace ECSEngine {
 
+// Handles game-over menu navigation and rendering.
+// Sends restart or main menu requests to PauseSystem without
+// directly modifying or replacing the gameplay scene.
 template <typename... Components>
 class GameOverMenuSystem : public System<Components...> {
 public:
+    // fontPath specifies the font owned by the internal UIRenderer.
+    // inputID must identify an entity with InputComponent in this scene.
+    // levelIndex is the zero-based index of the failed level.
+    // action must be a non-null shared pointer shared with PauseSystem.
     GameOverMenuSystem(const std::string& fontPath,
                        EntityID inputID,
                        int levelIndex,
@@ -22,11 +29,16 @@ public:
           mLevelIndex(levelIndex),
           mAction(action) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("GameOverMenuSystem");
         return name;
     }
 
+    // Processes keyboard navigation and renders the game-over menu.
+    // Writes the selected request to the shared MenuAction.
+    // Returns kExit after confirmation to remove the menu scene.
+    // Returns kContinue while the menu remains active.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -35,7 +47,7 @@ public:
         const auto& input =
             manager.template GetComponent<InputComponent>(mInputID);
 
-        // Navigate between Retry and Main Menu.
+        // Toggle between the two menu options using any navigation key.
         if (KeyPressed(input, sf::Keyboard::Scancode::Up) ||
             KeyPressed(input, sf::Keyboard::Scancode::Down) ||
             KeyPressed(input, sf::Keyboard::Scancode::W) ||
@@ -44,7 +56,8 @@ public:
             mSelected = (mSelected + 1) % 2;
         }
 
-        // Confirm the selected option.
+        // Send the selected action to PauseSystem, which processes
+        // the request after this menu scene exits.
         if (KeyPressed(input, sf::Keyboard::Scancode::Enter)) {
 
             if (mSelected == 0) {
@@ -66,10 +79,16 @@ private:
     UIRenderer mUI;
     EntityID mInputID;
     int mLevelIndex;
+
+    // Shared ownership keeps the action available after the menu exits.
     std::shared_ptr<MenuAction> mAction;
 
+    // Zero-based index of the selected option.
     int mSelected = 0;
 
+    // Returns true only when the specified key is newly pressed.
+    // key must be a valid scancode for the input component's key arrays.
+    // Does not modify the input state.
     bool KeyPressed(const InputComponent& input,
                     sf::Keyboard::Scancode key) const {
 
@@ -79,6 +98,9 @@ private:
                !input.lastKeydown[index];
     }
 
+    // Renders the game-over menu using logical window coordinates.
+    // Displays the failed level and highlights the selected button.
+    // The scene and its window must remain valid during the call.
     void DrawMenu(SceneView<Components...>* scene) {
 
         auto& windowManager = scene->GetWindowManager();
@@ -114,7 +136,7 @@ private:
             64, sf::Color(240, 100, 100)
         );
 
-        // Display the current level.
+        // Convert the zero-based level index to a player-facing number.
         std::string levelNumber = std::to_string(mLevelIndex + 1);
 
         if (mLevelIndex + 1 < 10) {

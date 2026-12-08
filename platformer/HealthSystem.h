@@ -15,17 +15,28 @@
 
 namespace ECSEngine {
 
+// Handles entity death, death animations, destructible objects,
+// and ammunition drops. Damage calculation is handled by other systems.
 template <typename... Components>
 class HealthSystem : public System<Components...> {
 public:
+    // pickupSpriteID must refer to a registered sprite in the current
+    // scene's SpriteManager and remain valid while this system is in use.
     explicit HealthSystem(SpriteID pickupSpriteID)
         : mPickupSpriteID(pickupSpriteID) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("HealthSystem");
         return name;
     }
 
+    // Processes entities whose health has reached zero.
+    // May stop movement, start death animations, remove components,
+    // play sounds, and create ammunition pickups.
+    // Destructible entities must have LocationComponent.
+    // All accessed resources belong to the current scene.
+    // Returns kContinue after processing all health components.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -40,6 +51,7 @@ public:
             auto& health = healthComponents.mStorage[i];
 
             // Finish enemy death animations without processing death twice.
+            // The dead flag also prevents duplicate ammunition drops.
             if (health.dead) {
                 if (manager.template HasComponent<EnemyComponent>(id) &&
                     manager.template HasComponent<SpriteComponent>(id)) {
@@ -85,13 +97,15 @@ public:
                 }
             }
 
-            // Handle player death.
+            // Preserve the player entity so that the menu system can
+            // detect death and wait for the death animation to finish.
             if (manager.template HasComponent<InputComponent>(id)) {
                 scene->GetSoundManager().GetSound("death").play();
                 std::cout << "Game Over!\n";
                 continue;
             }
 
+            // Determine the ammunition reward from the entity's component.
             int ammoDrop = 0;
 
             if (manager.template HasComponent<EnemyComponent>(id)) {
@@ -117,11 +131,14 @@ public:
                 continue;
             }
 
-            // Copy the drop position before creating another entity.
+            // Copy the drop position before creating another entity,
+            // since component storage may be reallocated.
             Point2D dropPosition =
                 manager.template GetComponent<LocationComponent>(id).loc;
 
             // Center the pickup on the collider, not the padded sprite.
+            // Remove the collider immediately so the destroyed entity
+            // no longer blocks movement.
             if (manager.template HasComponent<CollisionComponent>(id)) {
                 const auto& collision =
                     manager.template GetComponent<CollisionComponent>(id);
@@ -151,6 +168,10 @@ public:
 private:
     SpriteID mPickupSpriteID;
 
+    // Creates an ammunition pickup at the given world-space position.
+    // ammoAmount specifies the ammunition granted when collected.
+    // The scene's EntityManager owns the new entity and its components.
+    // The pickup uses a sprite registered in the same scene's SpriteManager.
     void SpawnPickup(SceneView<Components...>* scene,
                      Point2D position, int ammoAmount) {
 

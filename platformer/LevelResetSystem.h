@@ -17,14 +17,24 @@
 
 namespace ECSEngine {
 
+// Restores the initial gameplay state without recreating the scene.
+// Removes temporary entities and restores persistent entities using
+// their stored initial component values.
 template <typename... Components>
 class LevelResetSystem : public System<Components...> {
 public:
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("LevelResetSystem");
         return name;
     }
 
+    // Resets the current level when R is pressed.
+    // Restores positions, health, ammunition, destructible objects,
+    // collision states, and exit states.
+    // Initial sprite and respawn data must belong to the current scene.
+    // Removing entities or components may invalidate existing references.
+    // Returns kContinue without replacing the current scene.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -35,7 +45,8 @@ public:
 
         bool resetRequested = false;
 
-        // Reset once when R is pressed.
+        // Detect a new key press to avoid resetting every frame
+        // while the R key is held.
         for (const auto& input : inputs.mStorage) {
             if (input.keydown[Key::R] &&
                 !input.lastKeydown[Key::R]) {
@@ -52,7 +63,8 @@ public:
         scene->GetSoundManager().StopAll();
         scene->GetSoundManager().GetSound("menu_confirm").play();
 
-        // Remove all existing bullets.
+        // Remove temporary bullet entities.
+        // Remove from the back because entity removal modifies storage.
         auto& bullets =
             manager.template GetComponentStorage<BulletComponent>();
 
@@ -60,7 +72,7 @@ public:
             manager.RemoveEntity(bullets.mOwners.back());
         }
 
-        // Remove all remaining ammo pickups.
+        // Remove all remaining ammo pickups from the previous attempt.
         auto& pickups =
             manager.template GetComponentStorage<PickupComponent>();
 
@@ -68,7 +80,9 @@ public:
             manager.RemoveEntity(pickups.mOwners.back());
         }
 
-        // Restore the initial positions of the player and crates.
+        // Restore initial positions using RespawnComponent.
+        // Reset movement and collision history to prevent previous-frame
+        // states from affecting the restarted level.
         auto& respawns =
             manager.template GetComponentStorage<RespawnComponent>();
 
@@ -109,7 +123,7 @@ public:
             }
         }
 
-        // Restore the health of all permanent entities.
+        // Restore health and clear death and invincibility states.
         auto& healthComponents =
             manager.template GetComponentStorage<HealthComponent>();
 
@@ -119,7 +133,9 @@ public:
             health.invincibleFrames = 0;
         }
 
-        // Restore destroyed enemies and supply boxes.
+        // Restore destroyed enemies and supply boxes using their saved
+        // sprite and collision components instead of creating new entities.
+        // Their original SpriteIDs remain valid in the current scene.
         auto& destructibles =
             manager.template GetComponentStorage<DestructibleComponent>();
 
@@ -151,7 +167,7 @@ public:
 
         std::cout << "Player health restored!\n";
 
-        // Restore ammo and shooting cooldown.
+        // Restore the initial ammunition budget and clear shooting cooldown.
         auto& shooters =
             manager.template GetComponentStorage<ShootingComponent>();
 
@@ -160,7 +176,9 @@ public:
             shooting.cooldown = 0;
         }
 
-        // Allow the player to complete the level again.
+        // Reset all exits and mechanism doors, including permanently
+        // unlocked doors from the previous attempt.
+        // Restore their locked sprites and missing collision components.
         auto& exits =
             manager.template GetComponentStorage<ExitComponent>();
 

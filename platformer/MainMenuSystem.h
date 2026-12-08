@@ -8,13 +8,20 @@
 
 namespace ECSEngine {
 
+// Handles main menu navigation, game startup, and application exit.
+// The main menu remains in the scene stack while gameplay is active.
 template <typename... Components>
 class MainMenuSystem : public System<Components...> {
 public:
+    // Creates a gameplay scene using the engine and a zero-based level index.
+    // Returns a shared pointer to the created scene.
     using SceneFactory = std::shared_ptr<SceneView<Components...>> (*)(
         EngineView<Components...>&, int
     );
 
+    // fontPath specifies the font owned by the internal UIRenderer.
+    // inputID must identify an entity with InputComponent in this scene.
+    // createLevelScene must remain a valid factory function while in use.
     MainMenuSystem(const std::string& fontPath,
                    EntityID inputID,
                    SceneFactory createLevelScene)
@@ -22,11 +29,16 @@ public:
           mInputID(inputID),
           mCreateLevelScene(createLevelScene) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("MainMenuSystem");
         return name;
     }
 
+    // Processes menu input and renders the main menu.
+    // Starting a game queues a new gameplay scene without removing this scene.
+    // Returns kExit when quitting, or kContinue otherwise.
+    // The engine, scene, and input entity must remain valid during this call.
     tSystemReturn Run(EngineView<Components...>* engine,
                       SceneView<Components...>* scene) override {
 
@@ -35,7 +47,7 @@ public:
         const auto& input =
             manager.template GetComponent<InputComponent>(mInputID);
 
-        // Navigate between menu options.
+        // Navigate between the two menu options.
         if (KeyPressed(input, sf::Keyboard::Scancode::Up) ||
             KeyPressed(input, sf::Keyboard::Scancode::W)) {
 
@@ -51,7 +63,8 @@ public:
         // Confirm the selected option.
         if (KeyPressed(input, sf::Keyboard::Scancode::Enter)) {
 
-            // Start game.
+            // Create the first gameplay scene while preserving
+            // the main menu underneath it in the scene stack.
             if (mSelected == 0) {
                 auto levelScene = mCreateLevelScene(*engine, 0);
 
@@ -60,7 +73,7 @@ public:
                 }
             }
 
-            // Quit game.
+            // Close the shared window and end the main menu scene.
             else {
                 scene->GetWindowManager().GetWindow()->close();
                 return kExit;
@@ -79,7 +92,9 @@ private:
 
     int mSelected = 0;
 
-    // Detect a single key press.
+    // Returns true only when the key changes from released to pressed.
+    // key must be a valid scancode for the input component's key arrays.
+    // Does not modify the input state.
     bool KeyPressed(const InputComponent& input,
                     sf::Keyboard::Scancode key) const {
 
@@ -89,7 +104,9 @@ private:
                !input.lastKeydown[index];
     }
 
-    // Draw the main menu.
+    // Renders the main menu using logical window coordinates.
+    // The scene and its window must remain valid during the call.
+    // Does not process input, modify gameplay state, or call display().
     void DrawMenu(SceneView<Components...>* scene) {
 
         auto& windowManager = scene->GetWindowManager();

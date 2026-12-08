@@ -13,17 +13,27 @@
 
 namespace ECSEngine {
 
+// Handles directional shooting, ammunition consumption, shooting cooldowns,
+// bullet creation, and attack animation.
 template <typename... Components>
 class ShootingSystem : public System<Components...> {
 public:
+    // bulletSpriteID must refer to a registered sprite in the current
+    // scene's SpriteManager and remain valid while this system is in use.
     explicit ShootingSystem(SpriteID bulletSpriteID)
         : mBulletSpriteID(bulletSpriteID) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("ShootingSystem");
         return name;
     }
 
+    // Processes shooting input for valid, living entities.
+    // Each successful shot creates a bullet, consumes one unit of ammo,
+    // resets the cooldown, and triggers sound and animation.
+    // The scene must provide registered "shoot" and "empty" sounds.
+    // Returns kContinue after processing all shooters.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -50,13 +60,15 @@ public:
 
             auto& shooting = shooters.mStorage[i];
 
-            // Update shooting cooldown.
+            // Update shooting cooldown in frames.
             if (shooting.cooldown > 0) {
                 shooting.cooldown--;
             }
 
             if (shooting.ammo <= 0) {
                 const auto& input = manager.template GetComponent<InputComponent>(id);
+
+                // Play the empty-ammo sound only on a new key press.
                 bool pressed = (input.keydown[Key::Up] && !input.lastKeydown[Key::Up]) ||
                                (input.keydown[Key::Down] && !input.lastKeydown[Key::Down]) ||
                                (input.keydown[Key::Left] && !input.lastKeydown[Key::Left]) ||
@@ -73,6 +85,7 @@ public:
             Point2D direction(0.0f, 0.0f);
 
             // Only allow four cardinal shooting directions.
+            // The ordered conditions ensure only one direction is selected.
             if (input.keydown[Key::Up]) {
                 direction.y = -1.0f;
             }
@@ -134,6 +147,10 @@ private:
     SpriteID mBulletSpriteID;
     float mBulletSpeed = 640.0f;
 
+    // Creates a bullet near the player's center in world coordinates.
+    // direction must be a cardinal unit vector.
+    // The scene's EntityManager owns the created entity and its components.
+    // The bullet uses a sprite registered in the same scene's SpriteManager.
     void SpawnBullet(SceneView<Components...>* scene,
                      Point2D playerPosition, Point2D direction) {
 
@@ -160,7 +177,7 @@ private:
         sprite.animated = false;
         sprite.layer = 11;
 
-        // Rotate the bullet according to its shooting direction.
+        // Adjust sprite rotation and bounds to match the shooting direction.
         if (direction.y < 0.0f) {
             sprite.rotation = 0;
             sprite.bounds = {{2.0f, -6.0f}, 8.0f, 24.0f};

@@ -12,29 +12,41 @@
 
 namespace ECSEngine {
 
+// Manages transitions between gameplay and pause, game-over,
+// and victory menus using a shared MenuAction state.
+// Preserves the current gameplay scene while a menu scene is active.
 template <typename... Components>
 class PauseSystem : public System<Components...> {
 public:
+    // Creates a gameplay scene for a zero-based level index.
     using LevelFactory = std::shared_ptr<SceneView<Components...>> (*)(
         EngineView<Components...>&, int
     );
 
+    // Creates a pause menu with a shared action state.
     using PauseFactory = std::shared_ptr<SceneView<Components...>> (*)(
         EngineView<Components...>&,
         std::shared_ptr<MenuAction>
     );
 
+    // Creates a game-over menu with the current level index
+    // and a shared action state.
     using GameOverFactory = std::shared_ptr<SceneView<Components...>> (*)(
         EngineView<Components...>&,
         int,
         std::shared_ptr<MenuAction>
     );
 
+    // Creates a victory menu with a shared action state.
     using VictoryFactory = std::shared_ptr<SceneView<Components...>> (*)(
         EngineView<Components...>&,
         std::shared_ptr<MenuAction>
     );
 
+    // playerID identifies the player in the current gameplay scene.
+    // levelIndex is zero-based; levelCount is the total number of levels.
+    // All factory functions must remain valid throughout the system's lifetime.
+    // Initializes a shared MenuAction for communication with menu scenes.
     PauseSystem(EntityID playerID,
                 int levelIndex,
                 int levelCount,
@@ -51,26 +63,34 @@ public:
           mCreateVictoryScene(createVictoryScene),
           mAction(std::make_shared<MenuAction>(MenuAction::None)) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("PauseSystem");
         return name;
     }
 
+    // Processes pending menu actions, victory, player death, and pause input.
+    // Queues menu scenes without removing the underlying gameplay scene.
+    // Returns kExit when leaving or replacing the current gameplay scene.
+    // Returns kContinue when preserving or resuming the current scene.
+    // The engine and current scene must remain valid during this call.
     tSystemReturn Run(EngineView<Components...>* engine,
                       SceneView<Components...>* scene) override {
 
-        // Handle actions returned by menu scenes.
+        // Process actions after a menu scene has exited.
+        // Clear the shared action immediately to prevent repeated processing.
         if (*mAction != MenuAction::None) {
 
             MenuAction action = *mAction;
             *mAction = MenuAction::None;
 
-            // Return to the existing main menu.
+            // Remove the gameplay scene to reveal the existing main menu.
             if (action == MenuAction::MainMenu) {
                 return kExit;
             }
 
-            // Restart the current level or start a new game.
+            // Restart recreates the current level, while PlayAgain
+            // recreates the first level.
             if (action == MenuAction::Restart ||
                 action == MenuAction::PlayAgain) {
 
@@ -88,12 +108,14 @@ public:
                 }
             }
 
+            // Resume requires no scene replacement.
             return kContinue;
         }
 
         auto& manager = scene->GetEntityManager();
 
-        // Check whether the final level has been completed.
+        // Open the victory menu only when the final exit
+        // of the last level has been completed.
         if (mLevelIndex == mLevelCount - 1) {
 
             auto& exits =
@@ -126,7 +148,9 @@ public:
 
                 bool deathAnimationFinished = true;
 
-                // Wait for the death animation to finish.
+                // Delay the game-over menu until the directional
+                // death animation has finished. Players without
+                // directional animation do not require this delay.
                 if (manager.template HasComponent<SpriteComponent>(mPlayerID)) {
 
                     const auto& sprite =
@@ -149,11 +173,12 @@ public:
                     }
                 }
 
+                // Prevent pause input while the player is dead.
                 return kContinue;
             }
         }
 
-        // Check whether the player has an input component.
+        // Check whether the player has a valid input component.
         if (!manager.IsValidEntity(mPlayerID) ||
             !manager.template HasComponent<InputComponent>(mPlayerID)) {
 
@@ -166,7 +191,8 @@ public:
         int escapeKey =
             static_cast<int>(sf::Keyboard::Scancode::Escape);
 
-        // Open the pause menu on a single Escape press.
+        // Detect a new Escape press rather than a held key
+        // to avoid repeatedly opening the pause menu.
         if (input.keydown[escapeKey] &&
             !input.lastKeydown[escapeKey]) {
 
@@ -191,6 +217,8 @@ private:
     GameOverFactory mCreateGameOverScene;
     VictoryFactory mCreateVictoryScene;
 
+    // Shared ownership keeps the action state valid across scene transitions.
+    // Menu systems write requests, and PauseSystem consumes them.
     std::shared_ptr<MenuAction> mAction;
 };
 

@@ -12,14 +12,23 @@
 
 namespace ECSEngine {
 
+// Handles damage caused by contact between players and enemies.
+// Uses temporary invincibility to prevent continuous damage every frame.
 template <typename... Components>
 class ContactDamageSystem : public System<Components...> {
 public:
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("ContactDamageSystem");
         return name;
     }
 
+    // Checks contact between living players and enemies using world-space
+    // collision bounds. Both require health, location, and collision components.
+    // Updates player health and invincibility duration when damage occurs.
+    // The scene owns all accessed components and sound resources.
+    // No resource references are retained between frames.
+    // Returns kContinue after processing all players.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -37,7 +46,8 @@ public:
 
             if (health.dead || health.health <= 0) continue;
 
-            // Update the player's damage cooldown.
+            // Skip damage detection during the invincibility period.
+            // The cooldown is measured in frames.
             if (health.invincibleFrames > 0) {
                 health.invincibleFrames--;
                 continue;
@@ -69,6 +79,7 @@ public:
                 Rect enemyBounds =
                     CollisionMath::WorldBounds(enemyLocation, enemyCollision);
 
+                // Detect contact using overlapping world-space AABBs.
                 if (!CollisionMath::Overlaps(playerBounds, enemyBounds)) {
                     continue;
                 }
@@ -78,10 +89,13 @@ public:
 
                 health.health -= enemy.contactDamage;
 
+                // Clamp health to zero. Death handling is performed
+                // separately by HealthSystem.
                 if (health.health < 0) {
                     health.health = 0;
                 }
 
+                // Start a new invincibility period after taking damage.
                 health.invincibleFrames = health.damageCooldownFrames;
                 if (health.health > 0) scene->GetSoundManager().GetSound("hit").play();
 
@@ -89,7 +103,8 @@ public:
                           << health.health << "/"
                           << health.maxHealth << "\n";
 
-                // Only take damage from one enemy per frame.
+                // Prevent multiple enemies from damaging the same player
+                // within a single frame.
                 break;
             }
         }

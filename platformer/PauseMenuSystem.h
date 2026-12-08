@@ -10,9 +10,15 @@
 
 namespace ECSEngine {
 
+// Handles pause menu navigation and rendering.
+// Communicates the selected action to PauseSystem through shared state
+// without directly modifying the underlying gameplay scene.
 template <typename... Components>
 class PauseMenuSystem : public System<Components...> {
 public:
+    // fontPath specifies the font owned by the internal UIRenderer.
+    // inputID must identify an entity with InputComponent in this scene.
+    // action must be a non-null shared pointer shared with PauseSystem.
     PauseMenuSystem(const std::string& fontPath,
                     EntityID inputID,
                     std::shared_ptr<MenuAction> action)
@@ -20,11 +26,16 @@ public:
           mInputID(inputID),
           mAction(action) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("PauseMenuSystem");
         return name;
     }
 
+    // Processes keyboard navigation and renders the pause menu.
+    // Writes the selected request to the shared MenuAction.
+    // Returns kExit after confirmation to remove the pause menu scene.
+    // Returns kContinue while the menu remains active.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -33,27 +44,28 @@ public:
         const auto& input =
             manager.template GetComponent<InputComponent>(mInputID);
 
-        // Resume with Escape.
+        // Escape provides a shortcut to resume gameplay.
         if (KeyPressed(input, sf::Keyboard::Scancode::Escape)) {
             *mAction = MenuAction::Resume;
             return kExit;
         }
 
-        // Navigate upwards.
+        // Move the selection upward with wraparound.
         if (KeyPressed(input, sf::Keyboard::Scancode::Up) ||
             KeyPressed(input, sf::Keyboard::Scancode::W)) {
 
             mSelected = (mSelected + 2) % 3;
         }
 
-        // Navigate downwards.
+        // Move the selection downward with wraparound.
         if (KeyPressed(input, sf::Keyboard::Scancode::Down) ||
             KeyPressed(input, sf::Keyboard::Scancode::S)) {
 
             mSelected = (mSelected + 1) % 3;
         }
 
-        // Confirm the selected option.
+        // Convert the selected option into a shared action request.
+        // PauseSystem processes the request after this scene exits.
         if (KeyPressed(input, sf::Keyboard::Scancode::Enter)) {
 
             if (mSelected == 0) {
@@ -77,10 +89,16 @@ public:
 private:
     UIRenderer mUI;
     EntityID mInputID;
+
+    // Shared ownership keeps the action available after the menu exits.
     std::shared_ptr<MenuAction> mAction;
 
+    // Zero-based index of the currently selected menu option.
     int mSelected = 0;
 
+    // Returns true only when the specified key is newly pressed.
+    // key must be a valid scancode for the input component's key arrays.
+    // Does not modify the input state.
     bool KeyPressed(const InputComponent& input,
                     sf::Keyboard::Scancode key) const {
 
@@ -90,7 +108,9 @@ private:
                !input.lastKeydown[index];
     }
 
-    // Draw the pause menu.
+    // Renders the pause menu using logical window coordinates.
+    // Highlights the selected button without processing input.
+    // The scene and its window must remain valid during the call.
     void DrawMenu(SceneView<Components...>* scene) {
 
         auto& windowManager = scene->GetWindowManager();

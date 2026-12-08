@@ -17,17 +17,27 @@
 
 namespace ECSEngine {
 
+// Handles projectile collisions, crate movement, target damage,
+// and bullet lifetime management.
 template <typename... Components>
 class BulletSystem : public System<Components...> {
 public:
+    // Stores a copy of the map bounds in world coordinates.
+    // Used to restrict bullet and crate movement.
     explicit BulletSystem(Rect mapBounds)
         : mMapBounds(mapBounds) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("BulletSystem");
         return name;
     }
 
+    // Processes the movement path and lifetime of each bullet.
+    // May update crate positions, damage targets, and remove bullet entities.
+    // Bullets must have LocationComponent and SpriteComponent.
+    // The scene owns all accessed entities and components.
+    // Returns kContinue after processing all active bullets.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -37,6 +47,8 @@ public:
 
         size_t i = 0;
 
+        // Removing an entity may change the compact component storage.
+        // Keep the same index after removal to avoid skipping another bullet.
         while (i < bullets.mStorage.size()) {
             EntityID id = bullets.mOwners[i];
 
@@ -91,7 +103,7 @@ public:
                 continue;
             }
 
-            // Update bullet lifetime.
+            // Update bullet lifetime in frames.
             bullet.lifeFrames--;
 
             if (bullet.lifeFrames <= 0 ||
@@ -101,6 +113,7 @@ public:
                 continue;
             }
 
+            // Save the position for the next frame's collision test.
             bullet.previousPosition = location.loc;
             i++;
         }
@@ -111,6 +124,8 @@ public:
 private:
     Rect mMapBounds;
 
+    // Returns true if the entire rectangle lies within the map bounds.
+    // Both rectangles are expressed in world coordinates.
     bool InsideMap(const Rect& bounds) const {
         return bounds.topLeft.x >= mMapBounds.topLeft.x &&
                bounds.topLeft.y >= mMapBounds.topLeft.y &&
@@ -120,6 +135,11 @@ private:
                    mMapBounds.topLeft.y + mMapBounds.height;
     }
 
+    // Finds the earliest collision along the bullet's movement path.
+    // previousBounds and currentBounds are world-space rectangles.
+    // Returns true and writes the target EntityID to hitID if a hit is found.
+    // Otherwise, returns false and leaves hitID unchanged.
+    // Does not modify or remove any entities.
     bool FindFirstHit(EntityManager<Components...>& manager,
                       const Rect& previousBounds,
                       const Rect& currentBounds,
@@ -163,8 +183,8 @@ private:
             bool hit = false;
             float hitTime = 2.0f;
 
-            // SweptAABB handles movement between frames.
-            // Check initial overlap separately.
+            // Swept AABB prevents fast-moving bullets from passing through
+            // targets between frames. Check initial overlap separately.
             if (CollisionMath::Overlaps(previousBounds, targetBounds)) {
                 hit = true;
                 hitTime = 0.0f;
@@ -185,13 +205,14 @@ private:
                 }
             }
 
+            // Keep only the earliest collision along the movement path.
             if (hit && hitTime < earliestTime) {
                 earliestTime = hitTime;
                 hitID = targetID;
                 found = true;
             }
             else if (hit && found && hitTime == earliestTime) {
-                // Prefer a wall if a wall and a crate are hit simultaneously.
+                // Prefer a non-crate target when hit times are equal.
                 if (!manager.template HasComponent<CrateComponent>(targetID)) {
                     hitID = targetID;
                 }
@@ -201,6 +222,12 @@ private:
         return found;
     }
 
+    // Attempts to move a crate by one tile in a cardinal direction.
+    // crateID must identify an entity with CrateComponent,
+    // LocationComponent, and CollisionComponent.
+    // direction must be a cardinal unit vector.
+    // Returns true and updates the crate's position if the destination
+    // is valid, or returns false without changing its position.
     bool TryPushCrate(EntityManager<Components...>& manager,
                       EntityID crateID,
                       const Point2D& direction) {
@@ -217,7 +244,7 @@ private:
         float offsetX = direction.x * crate.tileWidth;
         float offsetY = direction.y * crate.tileHeight;
 
-        // Calculate the crate's destination bounds.
+        // Calculate the crate's destination bounds before moving it.
         Rect targetBounds =
             CollisionMath::WorldBounds(location, collision);
 
@@ -229,7 +256,8 @@ private:
             return false;
         }
 
-        // Final exit tiles cannot be occupied by crates, even when unlocked.
+        // Locked doors and final exits block crate movement.
+        // Unlocked non-final doors are ignored in this check.
         auto& exits =
             manager.template GetComponentStorage<ExitComponent>();
 
@@ -273,13 +301,13 @@ private:
             Rect otherBounds =
                 CollisionMath::WorldBounds(otherLocation, otherCollision);
 
-            // Walls, other crates and the player can block the destination.
+            // Reject destinations overlapping any other valid collider.
             if (CollisionMath::Overlaps(targetBounds, otherBounds)) {
                 return false;
             }
         }
 
-        // Move exactly one tile.
+        // Move exactly one tile after all destination checks have passed.
         location.loc.x += offsetX;
         location.loc.y += offsetY;
 

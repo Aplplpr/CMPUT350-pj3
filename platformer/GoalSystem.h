@@ -16,14 +16,23 @@
 
 namespace ECSEngine {
 
+// Tracks goal occupancy, controls mechanism doors and final exits,
+// and detects level completion.
 template <typename... Components>
 class GoalSystem : public System<Components...> {
 public:
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("GoalSystem");
         return name;
     }
 
+    // Updates goal occupancy and exit states based on crate positions.
+    // Goals and crates require LocationComponent, while exits also
+    // require SpriteComponent and registered locked/unlocked SpriteIDs.
+    // May modify exit sprites and add or remove collision components.
+    // All accessed resources belong to the current scene.
+    // Returns kContinue; scene transitions are handled separately.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -37,7 +46,7 @@ public:
 
         int occupiedCount = 0;
 
-        // Check whether each goal contains a crate.
+        // Recalculate goal occupancy each frame from crate positions.
         for (size_t i = 0; i < goals.mStorage.size(); i++) {
             EntityID goalID = goals.mOwners[i];
 
@@ -69,7 +78,7 @@ public:
             !goals.mStorage.empty() &&
             static_cast<size_t>(occupiedCount) == goals.mStorage.size();
 
-        // Update each exit.
+        // Update each exit according to its assigned goal group.
         auto& exits =
             manager.template GetComponentStorage<ExitComponent>();
 
@@ -85,6 +94,8 @@ public:
 
             bool ready = allOccupied;
 
+            // A negative group requires all goals to be occupied.
+            // Otherwise, only goals belonging to the same group are required.
             if (exit.group >= 0) {
                 int groupCount = 0;
                 int groupOccupied = 0;
@@ -99,6 +110,8 @@ public:
                 ready = groupCount > 0 && groupCount == groupOccupied;
             }
 
+            // Non-final doors remain unlocked once activated,
+            // allowing crates to be reused for later objectives.
             if (!exit.finalExit && exit.unlocked) ready = true;
 
             if (exit.unlocked != ready) {
@@ -114,6 +127,8 @@ public:
                 }
             }
 
+            // Synchronize the exit's visual appearance and collision state.
+            // SpriteIDs must belong to the current scene's SpriteManager.
             if (exit.unlocked) {
                 sprite.textureID = exit.unlockedSpriteID;
 
@@ -122,7 +137,8 @@ public:
             else {
                 sprite.textureID = exit.lockedSpriteID;
 
-                // Do not create a solid wall on top of the player.
+                // Delay restoring collision until the player leaves the exit
+                // to avoid creating a solid wall on top of the player.
                 if (!playerInside &&
                     !manager.template HasComponent<CollisionComponent>(exitID)) {
 
@@ -136,6 +152,7 @@ public:
             }
 
             // Report level completion only once per attempt.
+            // LevelTransitionSystem handles the actual scene transition.
             if (exit.finalExit && exit.unlocked && playerInside && !exit.completed && PlayerAlive(manager)) {
                 exit.completed = true;
 
@@ -147,6 +164,8 @@ public:
     }
 
 private:
+    // Returns true if any input-controlled entity has positive health
+    // and is not marked as dead. Does not modify entity state.
     bool PlayerAlive(EntityManager<Components...>& manager) {
         auto& inputs =
             manager.template GetComponentStorage<InputComponent>();
@@ -167,11 +186,19 @@ private:
         return false;
     }
 
+    // Compares two tile-aligned world positions using a small tolerance
+    // to account for floating-point precision.
     bool SameTile(const Point2D& a, const Point2D& b) const {
         return std::fabs(a.x - b.x) < 0.01f &&
                std::fabs(a.y - b.y) < 0.01f;
     }
 
+    // Checks whether an eligible player overlaps the exit's world bounds.
+    // exitID must identify an entity with LocationComponent and ExitComponent.
+    // Uses the stored exit collision box even when its CollisionComponent
+    // has been removed after unlocking.
+    // Returns true if an eligible player overlaps the exit, otherwise false.
+    // Does not modify entities or retain component references.
     bool PlayerInsideExit(EntityManager<Components...>& manager,
                           EntityID exitID) {
 

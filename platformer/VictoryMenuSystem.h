@@ -10,9 +10,15 @@
 
 namespace ECSEngine {
 
+// Handles victory menu navigation and rendering after all levels
+// have been completed. Sends action requests to PauseSystem without
+// directly modifying the gameplay scene.
 template <typename... Components>
 class VictoryMenuSystem : public System<Components...> {
 public:
+    // fontPath specifies the font owned by the internal UIRenderer.
+    // inputID must identify an entity with InputComponent in this scene.
+    // action must be a non-null shared pointer shared with PauseSystem.
     VictoryMenuSystem(const std::string& fontPath,
                       EntityID inputID,
                       std::shared_ptr<MenuAction> action)
@@ -20,11 +26,16 @@ public:
           mInputID(inputID),
           mAction(action) {}
 
+    // Returns the system name with static lifetime.
     const std::string& GetName() const override {
         static const std::string name("VictoryMenuSystem");
         return name;
     }
 
+    // Processes keyboard navigation and renders the victory menu.
+    // Writes a PlayAgain or MainMenu request to the shared MenuAction.
+    // Returns kExit after confirmation to remove the victory menu scene.
+    // Returns kContinue while the menu remains active.
     tSystemReturn Run(EngineView<Components...>*,
                       SceneView<Components...>* scene) override {
 
@@ -33,7 +44,7 @@ public:
         const auto& input =
             manager.template GetComponent<InputComponent>(mInputID);
 
-        // Navigate between menu options.
+        // Toggle between the two menu options using any navigation key.
         if (KeyPressed(input, sf::Keyboard::Scancode::Up) ||
             KeyPressed(input, sf::Keyboard::Scancode::Down) ||
             KeyPressed(input, sf::Keyboard::Scancode::W) ||
@@ -42,7 +53,9 @@ public:
             mSelected = (mSelected + 1) % 2;
         }
 
-        // Confirm the selected option.
+        // Send the selected action to PauseSystem.
+        // PlayAgain starts a new game from the first level,
+        // while MainMenu returns to the existing main menu scene.
         if (KeyPressed(input, sf::Keyboard::Scancode::Enter)) {
 
             if (mSelected == 0) {
@@ -63,10 +76,16 @@ public:
 private:
     UIRenderer mUI;
     EntityID mInputID;
+
+    // Shared ownership keeps the action available after the menu exits.
     std::shared_ptr<MenuAction> mAction;
 
+    // Zero-based index of the selected menu option.
     int mSelected = 0;
 
+    // Returns true only when the specified key is newly pressed.
+    // key must be a valid scancode for the input component's key arrays.
+    // Does not modify the input state.
     bool KeyPressed(const InputComponent& input,
                     sf::Keyboard::Scancode key) const {
 
@@ -76,6 +95,9 @@ private:
                !input.lastKeydown[index];
     }
 
+    // Renders the victory menu using logical window coordinates.
+    // Displays the completion message and highlights the selected button.
+    // The scene and its window must remain valid during the call.
     void DrawMenu(SceneView<Components...>* scene) {
 
         auto& windowManager = scene->GetWindowManager();

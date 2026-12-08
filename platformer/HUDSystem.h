@@ -10,6 +10,8 @@
 
 namespace ECSEngine {
 
+// Displays player health, ammunition, level progress, mechanism door
+// states, and controls. Reads gameplay components without modifying them.
 template <typename... Components>
 class HUDSystem : public System<Components...> {
 public:
