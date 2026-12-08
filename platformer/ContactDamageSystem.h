@@ -83,6 +83,7 @@ public:
                 }
 
                 health.invincibleFrames = health.damageCooldownFrames;
+                if (health.health > 0) scene->GetSoundManager().GetSound("hit").play();
 
                 std::cout << "Player HP: "
                           << health.health << "/"

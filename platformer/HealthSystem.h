@@ -87,6 +87,7 @@ public:
 
             // Handle player death.
             if (manager.template HasComponent<InputComponent>(id)) {
+                scene->GetSoundManager().GetSound("death").play();
                 std::cout << "Game Over!\n";
                 continue;
             }
@@ -98,6 +99,7 @@ public:
                     manager.template GetComponent<EnemyComponent>(id);
 
                 ammoDrop = enemy.ammoDrop;
+                scene->GetSoundManager().GetSound("enemy_down").play();
 
                 std::cout << "Enemy defeated!\n";
             }
@@ -106,6 +108,7 @@ public:
                     manager.template GetComponent<SupplyComponent>(id);
 
                 ammoDrop = supply.ammoDrop;
+                scene->GetSoundManager().GetSound("crate_break").play();
 
                 std::cout << "Supply box destroyed!\n";
             }

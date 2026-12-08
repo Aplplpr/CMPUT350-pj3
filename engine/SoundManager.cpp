@@ -21,6 +21,12 @@ void SoundManager::RegisterSound(const std::string& soundPath, const std::string
     mSounds[soundName] = std::move(sound);
 }
 
+void SoundManager::StopAll() {
+    for (auto& sound : mSounds) {
+        sound.second->stop();
+    }
+}
+
 sf::Sound& SoundManager::GetSound(const std::string& soundName) {
     auto it = mSounds.find(soundName);
 

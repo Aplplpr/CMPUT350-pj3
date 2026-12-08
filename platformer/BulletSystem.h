@@ -66,7 +66,9 @@ public:
             if (hit) {
                 // Push movable crates.
                 if (manager.template HasComponent<CrateComponent>(hitID)) {
-                    TryPushCrate(manager, hitID, bullet.direction);
+                    if (TryPushCrate(manager, hitID, bullet.direction)) {
+                        scene->GetSoundManager().GetSound("crate_push_alt").play();
+                    }
                 }
 
                 // Damage enemies and destructible supply boxes.
@@ -76,6 +78,7 @@ public:
 
                     if (!health.dead && health.health > 0) {
                         health.health--;
+                        if (health.health > 0) scene->GetSoundManager().GetSound("hit").play();
 
                         std::cout << "Target HP: "
                                 << health.health << "/"

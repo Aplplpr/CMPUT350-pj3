@@ -49,6 +49,9 @@ public:
             return kContinue;
         }
 
+        scene->GetSoundManager().StopAll();
+        scene->GetSoundManager().GetSound("menu_confirm").play();
+
         // Remove all existing bullets.
         auto& bullets =
             manager.template GetComponentStorage<BulletComponent>();

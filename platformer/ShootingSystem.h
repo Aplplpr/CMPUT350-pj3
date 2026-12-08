@@ -55,9 +55,17 @@ public:
                 shooting.cooldown--;
             }
 
-            if (shooting.cooldown > 0 || shooting.ammo <= 0) {
+            if (shooting.ammo <= 0) {
+                const auto& input = manager.template GetComponent<InputComponent>(id);
+                bool pressed = (input.keydown[Key::Up] && !input.lastKeydown[Key::Up]) ||
+                               (input.keydown[Key::Down] && !input.lastKeydown[Key::Down]) ||
+                               (input.keydown[Key::Left] && !input.lastKeydown[Key::Left]) ||
+                               (input.keydown[Key::Right] && !input.lastKeydown[Key::Right]);
+                if (pressed) scene->GetSoundManager().GetSound("empty").play();
                 continue;
             }
+
+            if (shooting.cooldown > 0) continue;
 
             const auto& input =
                 manager.template GetComponent<InputComponent>(id);
@@ -87,6 +95,7 @@ public:
             SpawnBullet(scene, playerPosition, direction);
 
             shooting.ammo--;
+            scene->GetSoundManager().GetSound("shoot").play();
             shooting.cooldown = shooting.cooldownFrames;
 
             // Start the attack animation after a successful shot.
