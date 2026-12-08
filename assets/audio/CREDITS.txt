@@ -1,0 +1,9 @@
+Sound effects by Kenney (https://kenney.nl), licensed under CC0 1.0.
+
+Sources:
+https://kenney.nl/assets/rpg-audio
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/digital-audio
+https://kenney.nl/assets/music-jingles
+
+Files are renamed for game events. Original licenses are in licenses/.
